@@ -30,6 +30,7 @@
   --display:'Space Grotesk',sans-serif; --text:'Inter',system-ui,sans-serif;
   --code:'JetBrains Mono',ui-monospace,monospace; --label:'Space Mono',ui-monospace,monospace;
   --peek-1:1rem; --peek-2:1.8rem; --peek-3:2.4rem;
+  --edge-r:2px; --lens:1.1rem; /* the top card's corner, and how deep its edge bends light */
 }
 html{font-size:10px;background:var(--ground);color-scheme:dark}
 *{box-sizing:border-box}
@@ -49,36 +50,57 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .beams .violet{--c:150,135,255;--k:.2}
 .beams .mint{--c:110,215,185;--k:.2}
 
+/* With WebGL the canvas is the light, and these are only for the overlays. */
+.light{position:absolute;inset:0;z-index:240;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
+.lit .desk>.beams{display:none}
+.over .beams i{animation:drift 16s ease-in-out infinite alternate}
+.over .beams i:nth-child(even){animation-duration:23s;animation-direction:alternate-reverse}
+@keyframes drift{from{translate:-3rem 0}to{translate:4rem 0}}
+
+/* ---- Glass: a hairline rim, lit from a direction that sways ---- */
+.rim{position:absolute;inset:0;z-index:3;border-radius:inherit;overflow:hidden;padding:1px;pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.rim i{position:absolute;left:50%;top:50%;width:160%;aspect-ratio:1;margin:-80% 0 0 -80%;
+  background:conic-gradient(from 300deg,rgba(255,255,255,.85),rgba(191,178,255,.4) 25deg,rgba(255,255,255,.1) 70deg,rgba(255,255,255,.1) 140deg,rgba(156,199,184,.45) 170deg,rgba(255,255,255,.6) 185deg,rgba(255,255,255,.1) 225deg,rgba(255,255,255,.1) 310deg,rgba(255,255,255,.85));
+  animation:sway 14s ease-in-out infinite alternate}
+@keyframes sway{from{rotate:-28deg}to{rotate:34deg}}
+.glass{position:relative;background:linear-gradient(160deg,rgba(24,24,28,.78),rgba(10,10,12,.82));
+  box-shadow:0 2.4rem 5rem rgba(0,0,0,.45),inset 0 0 2.8rem rgba(255,255,255,.035),inset 0 -1.6rem 2.4rem -1.8rem rgba(255,255,255,.14)}
+
 /* ---- The deck ---- */
 .desk{position:fixed;inset:0;overflow:hidden}
 .card{
   position:absolute;left:0;right:0;margin:0 auto;top:max(1rem,env(safe-area-inset-top));
   width:calc(100% - 2rem);height:calc(100% - 10.4rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  background:var(--card);border:1px solid rgba(255,255,255,.13);box-shadow:0 3rem 6rem rgba(0,0,0,.55);
+  background:var(--card);border-radius:var(--edge-r);box-shadow:0 3rem 7rem rgba(0,0,0,.6);
   transform-origin:50% 0;translate:0 0;
-  transition:transform .85s cubic-bezier(.22,1,.36,1),opacity .4s ease .3s,filter .6s ease,translate .25s ease,visibility 0s;
+  transition:translate .25s ease;
 }
+/* These hold the deck at rest. While it moves, js/deck.js (pose) sets the same things
+   inline from the scroll; its PLACES are these numbers, so change both. */
 /* A waiting card is scaled from its top edge, so it has shrunk by (1 - scale) of
    its height: that much is given back first, then the part that shows. */
-/* No wait on the fade here, or a card dealt back on is invisible while it lands. */
-.card[data-pos="0"]{z-index:100;transition-duration:.85s,.15s,.6s,.25s,0s;transition-delay:0s}
+.card[data-pos="0"]{z-index:100}
 .card[data-pos="1"]{z-index:99;transform:translateY(calc(3.5% + var(--peek-1))) scale(.965);filter:brightness(.78);cursor:pointer}
 .card[data-pos="2"]{z-index:98;transform:translateY(calc(7% + var(--peek-2))) scale(.93);filter:brightness(.56);cursor:pointer}
-.card[data-pos="rest"]{z-index:97;transform:translateY(calc(10% + var(--peek-3))) scale(.9);filter:brightness(.4);opacity:0;visibility:hidden;transition-delay:0s,.3s,0s,0s,.85s}
+.card[data-pos="rest"]{z-index:97;transform:translateY(calc(10% + var(--peek-3))) scale(.9);filter:brightness(.4);opacity:0;visibility:hidden}
 /* Dealt: thrown off the top, over everything still in the deck. */
-.card[data-pos="past"]{z-index:200;transform:translateY(-112%) rotate(-2.4deg);opacity:0;visibility:hidden;pointer-events:none;transition-delay:0s,.3s,0s,0s,.85s}
+.card[data-pos="past"]{z-index:200;transform:translateY(-112%) rotate(-2.4deg);opacity:0;visibility:hidden;pointer-events:none}
+.moving .card{will-change:transform}
+.moving :is(.card-scroll,.log){overflow:hidden}
 @media (hover:hover){
   .card[data-pos="1"]:hover{translate:0 -.8rem}
   .card[data-pos="2"]:hover{translate:0 -.6rem}
 }
-.card-in{position:absolute;inset:0;overflow:hidden}
+.card-in{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
 /* Film grain, as one small tile rather than a filter over the whole card. */
 .card-in::after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:.16;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E")}
 .card-scroll{position:absolute;inset:0 0 2.8rem;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
 .card-scroll::-webkit-scrollbar{display:none}
 .stage{position:relative;max-width:76rem;margin:0 auto;padding:3.2rem 2.2rem 4rem}
-.card-foot{position:absolute;inset:auto 0 0;height:2.8rem;display:flex;align-items:center;justify-content:space-between;padding:0 2.2rem;border-top:1px solid rgba(255,255,255,.1);background:#121214;font:700 1rem var(--label);letter-spacing:.24em;color:var(--dim)}
+.card-foot{position:absolute;inset:auto 0 0;height:2.8rem;display:flex;align-items:center;justify-content:space-between;padding:0 2.2rem;font:700 1rem var(--label);letter-spacing:.24em;color:var(--dim)}
 .hint{height:100%;color:var(--soft);letter-spacing:inherit}
 .hint:hover{color:var(--hi)}
 .bob{display:inline-block;animation:bob 1.8s ease-in-out infinite}
@@ -97,7 +119,7 @@ h2{font:600 3.2rem/1.18 var(--display);letter-spacing:-.015em;color:var(--hi);te
 .ul:hover{border-color:#fff}
 .cur{display:inline-block;width:.7rem;height:1.5rem;vertical-align:-.3rem;background:var(--sage);animation:blink 1.1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-.bar{position:relative;display:flex;align-items:center;gap:.7rem;height:3rem;padding:0 1.2rem;background:rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.1)}
+.bar{position:relative;display:flex;align-items:center;gap:.7rem;height:3rem;padding:0 1.2rem;flex:none;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.08)}
 .bar i{width:1rem;height:1rem;border-radius:50%;background:rgba(255,255,255,.3)}
 .bar>span{position:absolute;inset:0;display:grid;place-items:center;font:400 1.1rem var(--code);color:var(--dim);pointer-events:none}
 
@@ -108,21 +130,37 @@ h2{font:600 3.2rem/1.18 var(--display);letter-spacing:-.015em;color:var(--hi);te
 h1{font:500 3.2rem/1.2 var(--display);letter-spacing:-.01em;color:var(--hi)}
 h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;background:var(--sage)}
 .lede{max-width:56rem;font-size:1.7rem;color:var(--body)}
-.prompt{display:flex;align-items:center;gap:1.2rem;max-width:52rem;height:5rem;margin:3.4rem 0 2.6rem;padding:0 1.4rem 0 1.6rem;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.035);font:400 1.4rem var(--code);color:var(--dim);transition:border-color .2s,background .2s}
-.prompt:hover{border-color:rgba(255,255,255,.36);background:rgba(255,255,255,.06)}
-.prompt b{color:var(--sage)}
-.prompt span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.prompt .cur{flex:none;margin-left:-.4rem}
-.prompt kbd{margin-left:auto;padding:.3rem .7rem;border:1px solid rgba(255,255,255,.22);font:700 1rem var(--label);letter-spacing:.08em;color:var(--soft);white-space:nowrap}
-.term{display:block;width:100%;max-width:36rem;margin-top:2.4rem;overflow:hidden;border-radius:2px;background:rgba(16,16,18,.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);border:1px solid var(--line);box-shadow:0 2.4rem 4.8rem rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18);font:400 1.25rem/1.9rem var(--code);transition:translate .2s,border-color .2s,box-shadow .2s;animation:winin .3s ease-out var(--in) both}
-.term--a{margin-top:4.4rem}
-.term:hover{translate:0 -.6rem;border-color:rgba(191,178,255,.7);box-shadow:0 3rem 5.4rem rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25)}
-.term:hover .bar{background:rgba(255,255,255,.13)}
-@keyframes winin{from{opacity:0;scale:.97}}
+.intro .actions{margin-top:3.4rem}
+/* The conversation, in the README's editor: numbered paragraphs, no more than that. */
+.ask{display:flex;flex-direction:column;height:46rem;margin-top:4.4rem;font:400 1.35rem/2.1rem var(--code)}
+.log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1.8rem 2rem 1rem 0;counter-reset:ln;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;outline-offset:-4px}
+.log p{position:relative;margin-bottom:1.2rem;padding-left:5.2rem;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--body);counter-increment:ln}
+.log p::before{content:counter(ln);position:absolute;left:0;width:3.4rem;text-align:right;font-size:1.1rem;font-weight:400;font-style:normal;color:#55555E}
+.log .md-h{color:var(--sage)}
+.log .sys{color:var(--dim)}
+.log .you{color:var(--hi)}
+.log a{color:var(--sage);text-decoration:underline;text-underline-offset:.3rem}
+.log button{text-align:left;color:var(--soft);border-bottom:1px solid rgba(255,255,255,.18);transition:color .2s,border-color .2s}
+.log button:hover{color:var(--hi);border-color:var(--sage)}
+.ask form{flex:none;display:flex;align-items:center;gap:1.2rem;padding:0 1.2rem 0 2.2rem;border-top:1px solid rgba(255,255,255,.1);transition:border-color .2s}
+.ask form:focus-within{border-color:var(--sage)}
+.ask label{font-weight:700;color:var(--sage)}
+.ask input{flex:1;min-width:0;height:5.2rem;border:0;outline:0;background:none;color:var(--hi);font:400 max(16px,1.4rem) var(--code);caret-color:var(--sage)}
+.ask input::placeholder{color:var(--dim)}
+.ask kbd{font:700 1rem var(--label);letter-spacing:.08em;color:var(--dim);white-space:nowrap}
+.ask form:focus-within kbd{display:none}
+.ask form button{padding:.8rem 1.1rem;background:rgba(255,255,255,.08);font:700 1rem var(--label);letter-spacing:.16em;transition:background .2s}
+.ask form button:hover{background:rgba(255,255,255,.16)}
+.ask form button:disabled{opacity:.4;cursor:default}
+.term{display:block;overflow:hidden;font:400 1.25rem/1.9rem var(--code);transition:translate .3s cubic-bezier(.2,.8,.2,1)}
+.proj:hover .term{translate:0 -.6rem}
+.proj:hover .bar{background:rgba(255,255,255,.1)}
 .term-body{display:block;padding:1.2rem 1.4rem 1.4rem}
-/* Typed: --n characters at 45ms each, starting at --at. Fills backwards only:
+/* Typed: --n characters at 16ms each, starting at --at, once the card is dealt. Fills backwards only:
    held at its end, the last step rounds down and the last letter goes missing. */
-.ln{display:block;overflow:hidden;white-space:pre;width:calc(var(--n)*1ch);animation:type calc(var(--n)*45ms) steps(var(--n)) var(--at) backwards}
+.ln{display:block;overflow:hidden;white-space:pre;width:calc(var(--n)*1ch);}
+.js .card--work:not(.seen) .ln{visibility:hidden}
+.js .seen .ln{animation:type calc(var(--n)*16ms) steps(var(--n)) var(--at) backwards}
 @keyframes type{from{width:0}}
 .ln.big{margin-top:.6rem;font-size:2.6rem;line-height:3.4rem}
 .ln.last{margin-top:1.9rem}
@@ -153,19 +191,16 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 
 /* ---- 04 Selected work ---- */
 .proj{display:block}
-.proj+.proj{margin-top:3.6rem;padding-top:2.2rem;border-top:1px solid var(--line)}
-.slot{display:flex;align-items:center;justify-content:center;min-height:16rem;padding:0 1.8rem;border:1px dashed rgba(255,255,255,.26);background:rgba(255,255,255,.025);text-align:center;font:400 1rem/1.5 var(--label);letter-spacing:.1em;color:var(--dim);transition:border-color .2s,background .2s}
-.proj:hover .slot{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.05)}
+.row{display:grid;gap:4.4rem}
 .proj-copy,.proj-copy>*{display:block}
-.proj .meta{margin-top:2.2rem}
+.proj .meta{margin-top:2.4rem}
 .proj strong{margin-top:.8rem;font:600 2.3rem/1.22 var(--display);color:var(--hi)}
 .proj-text{margin-top:1rem;font-size:1.5rem;line-height:1.55;color:var(--soft)}
-.stat{margin-top:1.4rem;font:400 1.1rem/1.5 var(--label);color:var(--dim)}
 .more{margin-top:1.6rem;font:700 1rem/1.5 var(--label);letter-spacing:.16em}
 .proj:hover .more{color:var(--sage)}
 
 /* ---- 05 How I operate: the README, open in an editor ---- */
-.editor{border:1px solid rgba(255,255,255,.16);background:rgba(12,12,14,.9);box-shadow:0 2.4rem 4.8rem rgba(0,0,0,.5);font:400 1.35rem/2.2rem var(--code);counter-reset:ln}
+.editor{font:400 1.35rem/2.2rem var(--code);counter-reset:ln}
 .tree,.pane--2 .tab{display:none}
 .tab{display:flex;align-items:flex-end;height:2.8rem;border-bottom:1px solid rgba(255,255,255,.09);font:400 1.1rem/1.5 var(--code)}
 .tab span{padding:.6rem 1.4rem .5rem;border-top:1px solid var(--sage);border-right:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.05)}
@@ -196,19 +231,21 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 
 /* ---- Rail and dock ---- */
 .rail{display:none}
-.dock{position:absolute;z-index:250;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:.2rem;padding:.6rem;background:rgba(18,18,20,.72);-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);border:1px solid rgba(255,255,255,.16);box-shadow:0 2.4rem 5rem rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08)}
-.dock a{display:flex;flex-direction:column;align-items:center;gap:.7rem;width:min(4.6rem,13vw);color:var(--dim);transition:translate .18s ease,color .18s}
-.dock a:hover,.dock a:focus-visible{translate:0 -.4rem;color:var(--hi)}
-.ic{position:relative;width:min(4.4rem,12vw);height:4.4rem;display:grid;place-items:center;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.03);filter:grayscale(1);opacity:.8;transition:filter .2s,opacity .2s,border-color .2s,background .2s}
-.ic svg:not(.pl){width:2.2rem;height:2.2rem;fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
-.ic.im{border:0;background:none}
-.ic img{display:block;width:min(4.2rem,100%);height:auto}
-.ic.yt{font:600 1.5rem/1 var(--display);letter-spacing:.04em}
-.ic.yt--sm{font-size:1.3rem}
-.pl{position:absolute;right:.3rem;bottom:.3rem;width:1.4rem;height:1.4rem;color:var(--dim)}
-.dock a:hover .ic,.dock a:focus-visible .ic{filter:none;opacity:1;border-color:rgba(255,255,255,.5);background-color:rgba(255,255,255,.08)}
-.dock a:hover .pl,.dock a:focus-visible .pl{color:#FF4B55}
-.lb{display:none;font:700 .85rem/1 var(--label);letter-spacing:.08em;white-space:nowrap}
+/* Under 1240px the dock is a plain bar along the bottom edge. */
+.dock{position:absolute;z-index:250;inset:auto 0 0;display:flex;justify-content:center;gap:.4rem;padding:.8rem 1rem calc(.8rem + env(safe-area-inset-bottom));font:400 1.1rem/1 var(--label);color:var(--dim)}
+.dock div{display:flex;gap:.4rem}
+.dock-h{display:none}
+.dock a{position:relative;display:flex;align-items:center;justify-content:center;width:min(4.8rem,13vw);height:4.4rem;transition:color .2s}
+.dock a:hover,.dock a:focus-visible{color:var(--hi)}
+.ic{display:grid;place-items:center;width:2.4rem;height:2.4rem;transition:scale .25s cubic-bezier(.2,.8,.2,1)}
+.ic svg{width:2rem;height:2rem;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.ic img{display:block;width:2.4rem;height:2.4rem;filter:grayscale(1);opacity:.7;transition:filter .2s,opacity .2s}
+.ic .yt{font:600 1.3rem/1 var(--display);letter-spacing:.04em}
+.dock a:hover .ic{scale:1.12}
+.dock a:hover img,.dock a:focus-visible img{filter:none;opacity:1}
+.lb{position:absolute;bottom:calc(100% + .6rem);padding:.6rem .9rem;background:rgba(30,30,34,.96);color:var(--hi);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+@media (hover:hover){.dock a:hover .lb{opacity:1}}
+.dock a:focus-visible .lb{opacity:1}
 
 /* ---- Overlays ---- */
 .over{position:fixed;inset:0;z-index:300;overflow:hidden;background:var(--ground);transform:scale(.3);opacity:0;transform-origin:var(--ox,50%) var(--oy,50%);transition:transform .65s cubic-bezier(.2,.8,.2,1),opacity .4s ease;outline:none}
@@ -269,33 +306,11 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 .post h3{font:600 2.2rem/1.25 var(--display);color:var(--hi)}
 .post p{margin-top:.8rem;font-size:1.5rem;line-height:1.5;color:var(--body)}
 
-/* Chat */
-.over--chat{display:grid;place-items:center;padding:1.6rem;background:rgba(6,6,7,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transform:none;transition:opacity .25s ease}
-.chat{display:flex;flex-direction:column;width:min(100%,76rem);height:min(100%,56rem);border:1px solid rgba(255,255,255,.18);border-radius:2px;background:rgba(14,14,16,.96);box-shadow:0 3rem 7rem rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.18);font:400 1.4rem/2.2rem var(--code);scale:.96;transition:scale .35s cubic-bezier(.2,.8,.2,1)}
-.on .chat{scale:1}
-.chat .bar{flex:none;height:3.6rem}
-.chat .bar button{display:flex;gap:.7rem;margin-left:-1rem;padding:1.2rem 1rem}
-.chat .bar button:hover i:first-child{background:#FF4B55}
-.log{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:1.8rem 2rem}
-.log p{margin-bottom:1.6rem;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--body)}
-.log .sys{color:var(--dim)}
-.log .you{color:var(--hi)}
-.log .you::before{content:'> ';color:var(--sage)}
-.log a{color:var(--sage);text-decoration:underline;text-underline-offset:.3rem}
-.chat form{flex:none;display:flex;align-items:center;gap:1.2rem;padding:0 1.4rem 0 2rem;border-top:1px solid var(--line)}
-.chat label{font-weight:700;color:var(--sage)}
-.chat input{flex:1;min-width:0;height:5.4rem;border:0;outline:0;background:none;color:var(--hi);font:400 max(16px,1.4rem) var(--code);caret-color:var(--sage)}
-.chat input::placeholder{color:var(--dim)}
-.chat form:focus-within{border-color:var(--sage)}
-.chat form button{padding:.9rem 1.2rem;border:1px solid rgba(255,255,255,.22);font:700 1rem var(--label);letter-spacing:.16em}
-.chat form button:disabled{opacity:.4;cursor:default}
-
 @media (min-width:700px){
   .post{grid-template-columns:12rem 1fr auto}
   .post time b{display:block;margin:.6rem 0 0}
 }
 @media (max-width:480px){
-  .prompt kbd{display:none}
   .over-bar{justify-content:flex-end;padding:0 2rem;letter-spacing:.1em}
   .over-bar button{left:1.6rem}
 }
@@ -303,10 +318,10 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 /* Tablets and small windows: still a column, but not a phone's. */
 @media (min-width:760px) and (max-width:1239px){
   .stage{max-width:96rem;padding:4rem 4rem 5rem}
-  .card--hero .stage,.card--about .stage{display:grid;grid-template-columns:1fr 1fr;gap:2.4rem;align-items:start}
-  .card--hero .stage>:is(.mono-mark,.intro),.card--about .stage>:is(.eyebrow,.now){grid-column:1/-1}
-  .card--hero .term{margin:0;max-width:none}
-  .card--about .stage{grid-template-columns:26rem 1fr;gap:0 4rem}
+  .card--about .stage{display:grid;grid-template-columns:26rem 1fr;gap:0 4rem;align-items:start}
+  .card--about .stage>:is(.eyebrow,.now){grid-column:1/-1}
+  .proj{display:grid;grid-template-columns:1fr 1fr;gap:3.2rem;align-items:center}
+  .proj .meta{margin-top:0}
 }
 
 /* ==== Phones: no deck. Full-bleed sections, at least a screen tall, on one page
@@ -315,16 +330,16 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   body{height:auto;overflow:visible}
   .locked,.locked body{overflow:hidden}
   .desk{position:relative;inset:auto;overflow:visible}
-  .deck .card[data-pos]{position:relative;top:0;z-index:1;display:block;width:100%;height:auto;min-height:100vh;min-height:100svh;margin:0;border:0;background:none;box-shadow:none;transform:none;translate:none;filter:none;opacity:1;visibility:visible;pointer-events:auto;cursor:auto;transition:none}
+  .deck .card[data-pos]{position:relative;top:0;z-index:1;display:block;width:100%;height:auto;min-height:100vh;min-height:100svh;margin:0;border-radius:0;background:none;box-shadow:none;transform:none;translate:none;filter:none;opacity:1;visibility:visible;pointer-events:auto;cursor:auto;transition:none}
   .card-in,.card-scroll{position:static;overflow:visible}
-  .card-in::after,.card .beams,.card-foot{display:none}
+  .card-in::after,.card>.rim,.card-foot{display:none}
+  .light{position:fixed;z-index:0;height:100vh;height:100lvh}
   .stage{padding:calc(4.4rem + env(safe-area-inset-top)) max(2.2rem,env(safe-area-inset-right)) 5.6rem max(2.2rem,env(safe-area-inset-left))}
   .card--hero .stage{padding-top:calc(2.8rem + env(safe-area-inset-top))}
   .card--contact .stage{padding-bottom:calc(10rem + env(safe-area-inset-bottom))}
   /* One set of light behind the whole page, slid over to where a phone can see it. */
   .desk>.beams{position:fixed;left:-72rem;right:auto;width:144rem}
-  .term{max-width:none}
-  .dock{position:fixed}
+  .dock{position:fixed;background:rgba(12,12,14,.72);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
 }
 @media (max-width:759px){
   .portrait{width:100%}
@@ -332,22 +347,22 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 
 /* ==== Wide: the design's own 1440 x 900 layout ==== */
 @media (min-width:1240px){
-  html{font-size:clamp(8.6px,min(100vw/144,100vh/90),14px)}
+  html{font-size:clamp(8.2px,min(100vw/154,100vh/95),14px)}
   :root{--peek-1:2.6rem;--peek-2:4.6rem;--peek-3:6rem}
-  .card{top:2rem;width:min(100% - 8rem,172rem);height:calc(100% - 10rem)}
-  .stage{width:136rem;max-width:none;height:77.2rem;padding:0}
+  .card{top:7.6rem;width:min(100% - 18rem,160rem);height:calc(100% - 17.6rem)}
+  /* Pulled up: the cards are a little shorter than the canvas they were drawn on. */
+  .stage{width:136rem;max-width:none;height:77rem;margin:-2.4rem 0 0 calc(50% - 68rem);padding:0}
   .stage>*{position:absolute}
   .card-foot{padding:0 2.8rem}
   .eyebrow{left:8rem;top:7.2rem;margin:0}
   h2{font-size:4.2rem}
 
-  .mono-mark{top:3.2rem;left:0;right:0;margin:0}
-  .intro{left:6rem;top:13rem;width:58rem}
+  .mono-mark{top:8.4rem;left:8rem;margin:0;text-align:left}
+  .intro{left:8rem;top:22rem;width:56rem}
+  .ask{left:80rem;top:10.4rem;width:48rem;height:60rem;margin:0}
   .intro .kicker{margin-bottom:2.6rem}
   h1{font-size:3.8rem}
   .lede{font-size:1.8rem}
-  .term{width:31.8rem;margin:0}
-  .term--a{left:68rem;top:8rem}.term--b{left:101.6rem;top:12rem}.term--c{left:84.5rem;top:42rem}
 
   .portrait{left:8rem;top:12rem;width:34rem;height:44.2rem;object-fit:cover;margin:0}
   .about-copy{left:56rem;top:12rem;width:63rem}
@@ -368,19 +383,13 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   .caps td:nth-child(2){margin:0}
   .caps th:last-child,.caps td:last-child{padding-left:2.8rem}
 
-  .proj+.proj{margin:0}
-  .proj--lead{left:8rem;top:12rem;width:62rem}
-  .proj--lead .slot{height:27rem}
-  .proj--lead strong{margin-top:1rem;font-size:3rem;line-height:1.2}
-  .proj--lead .proj-text{margin-top:1.2rem;font-size:1.6rem;line-height:1.6}
-  .proj--lead .stat{margin-top:1.8rem}.proj--lead .more{margin-top:2rem}
-  .proj--b,.proj--c{left:78rem;width:50rem;display:flex;gap:2.4rem}
-  .proj--b{top:12rem}.proj--c{top:44.2rem}
-  .proj--b .slot,.proj--c .slot{flex:none;width:15rem;height:20rem}
-  .proj--b .meta,.proj--c .meta{margin:0;font-size:.9rem}
-  .proj--b strong,.proj--c strong{font-size:2.1rem;line-height:1.25}
-  .proj--b .proj-text,.proj--c .proj-text{font-size:1.4rem}
-  .proj--b .stat,.proj--c .stat{margin-top:1.2rem}.proj--b .more,.proj--c .more{margin-top:1.4rem}
+  .row{left:8rem;top:13.4rem;width:120rem;grid-template-columns:repeat(3,1fr);gap:3rem}
+  .term{font-size:1.45rem;line-height:2.2rem}
+  .term .bar{height:3.4rem}
+  .term-body{padding:1.8rem 2rem 2rem}
+  .ln.big{font-size:3.4rem;line-height:4.6rem}
+  .proj-text{padding-right:2rem}
+  .row .meta{font-size:.95rem;letter-spacing:.06em;white-space:nowrap}
 
   .editor{left:8rem;top:11.2rem;width:120rem;height:65.4rem;display:grid;grid-template:3.4rem 1fr 2.4rem/17.6rem 1fr 1fr;font-size:1.2rem;line-height:1.8rem;overflow:hidden}
   .editor>.bar,.status{grid-column:1/-1;height:auto}
@@ -410,17 +419,21 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   .talk-copy p:first-child{font-size:2rem}
   .copyright{left:8rem;bottom:2.8rem;margin:0}
 
-  .rail{position:absolute;z-index:250;right:0;top:0;bottom:0;width:4rem;display:flex;flex-direction:column;justify-content:center;gap:.2rem}
+  .rail{position:absolute;z-index:250;right:0;top:0;bottom:0;width:9rem;display:flex;flex-direction:column;justify-content:center;gap:.2rem}
   .rail button{display:flex;align-items:center;justify-content:center;gap:.5rem;height:2.6rem;font:700 .9rem var(--label);letter-spacing:.06em;color:var(--faint);transition:color .2s}
   .rail button:focus-visible{outline-offset:-3px}
   .rail i{width:.5rem;height:1px;background:currentColor;transition:width .3s}
   .rail button:hover,.rail [aria-current]{color:var(--hi)}
   .rail [aria-current] i{width:1.4rem}
 
-  .dock{bottom:1.4rem;gap:.4rem;padding:1rem 1.2rem .8rem}
-  .dock a{width:7.8rem;padding:.2rem 0}
-  .ic{width:4.4rem}
-  .lb{display:block}
+
+  /* Icons down the left margin, opposite the numbers. */
+  .dock{inset:0 auto 0 0;width:9rem;flex-direction:column;justify-content:center;align-items:center;gap:2.2rem;padding:0}
+  .dock div{flex-direction:column;gap:.2rem}
+  .dock div+div::before{content:'';width:1.4rem;height:1px;margin:0 auto 2rem;background:rgba(255,255,255,.16)}
+  .dock a{width:4.4rem;height:4rem}
+  .lb{bottom:auto;left:calc(100% + .2rem)}
+
 
   .view{overflow:hidden}
   .world{position:absolute;left:0;top:0;display:block;width:276rem;height:76rem;max-width:none;padding:0;transform-origin:0 0}
@@ -446,7 +459,6 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   .card,.card[data-pos]{transition:opacity .2s linear,visibility 0s}
   .card[data-pos="past"]{transform:none}
   .over{transform:none;transition:opacity .2s linear}
-  .chat{scale:1;transition:none}
   .world.move{transition:none}
 }
 

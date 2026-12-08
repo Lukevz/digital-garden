@@ -1,10 +1,11 @@
 /* The card deck (index.html, deck.css).
  *
- * Seven cards in a stack; one step deals the top one off. Every card and every
+ * Seven cards in a stack, dealt off the top by the scroll itself. Every card and every
  * overlay has a hash, so anything on the page can be linked to:
  *   #about … #contact      a card (the hero is the bare URL)
  *   #work/<slug>           a case study, from content/work.json
- *   #writing, #chat        the other two overlays
+ *   #writing               the posts
+ *   #chat                  the hero, with the cursor in the question box
  * Hashes belonging to the paper site go to /paper.html (toPaper, in index.html).
  */
 (() => {
@@ -33,6 +34,7 @@
   function paint() {
     cards.forEach((c, i) => {
       const r = i - idx;
+      if (r === 0) c.classList.add('seen');   // starts anything that types itself
       c.dataset.pos = r < 0 ? 'past' : r > 2 ? 'rest' : r;
       // On the inside, not the card: a click on a waiting card must still land.
       $('.card-in', c).inert = !flat.matches && r !== 0;
@@ -47,12 +49,11 @@
       if (i !== idx) cards[i].scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' });
       idx = i;
       paint();
-    } else if (i !== idx) {
-      // Coming back up, a card shows its end; going on, its beginning.
-      const sc = $('.card-scroll', cards[i]);
-      sc.scrollTop = i < idx && i !== 0 ? sc.scrollHeight : 0;
-      idx = i;
-      paint();
+    } else {
+      target = i;
+      scrubbed = false;
+      clearTimeout(restT);
+      follow(10);
     }
     if (!keepHash) history.replaceState(history.state, '', cardURL());
   }
@@ -69,6 +70,9 @@
   }, { rootMargin: '-45% 0px -54% 0px' });
 
   flat.addEventListener('change', () => {
+    clearTimeout(restT);
+    target = idx;
+    atRest();
     paint();
     if (flat.matches) cards[idx].scrollIntoView({ behavior: 'instant' });
     else scrollTo(0, 0);
@@ -79,40 +83,165 @@
     return dir > 0 ? s.scrollTop + s.clientHeight < s.scrollHeight - 2 : s.scrollTop > 2;
   };
 
-  // One flick is one card. A trackpad keeps sending events long after the
-  // fingers lift, always shrinking, so a step needs a FRESH push: a pause
-  // before it, or a delta that grew. A held mouse wheel (steady, large) counts.
-  let lastT = 0, lastAbs = 0, movedT = 0;
-  function push(e) {
-    const now = performance.now();
-    const abs = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 33 : 1);
-    const fresh = now - lastT > 140 || abs > lastAbs * 1.6 + 8 || (abs >= 80 && abs >= lastAbs);
-    lastT = now; lastAbs = abs;
-    if (abs < 12 || !fresh || now - movedT < 850) return 0;
-    return e.deltaY > 0 ? 1 : -1;
+  // The conversation scrolls inside its window before the deck moves.
+  const inLog = (el, dir) => {
+    const l = el.closest('.log');
+    return l && (dir > 0 ? l.scrollTop + l.clientHeight < l.scrollHeight - 2 : l.scrollTop > 2);
+  };
+
+  /* ---- Scrolling through the deck ----
+   * `pos` is where the deck is, in cards: 2.4 is the third card 40% dealt. The
+   * scroll moves `target` and pos runs after it, so a card goes exactly as far as
+   * it is pushed, and comes back if it is pulled. Nothing plays by itself except
+   * the last bit, squaring the deck up once the scrolling stops. */
+
+  let pos = 0, target = 0;
+  let raf = 0, tickT = 0, rate = 10, restT = 0;
+  let scrubbed = false;   // the scroll moved it, so the URL is owed an update
+  let ready = false;      // until then a move is a jump: deep links aren't dealt to
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const perCard = () => Math.max(380, Math.min(640, innerHeight * 0.6));   // px of scroll
+
+  // The waiting places: down (% of height), scale, brightness, opacity. At rest the
+  // data-pos rules in deck.css hold the cards, so the two have to agree.
+  const PLACES = [[0, 1, 1, 1], [3.5, 0.965, 0.78, 1], [7, 0.93, 0.56, 1], [10, 0.9, 0.4, 0]];
+
+  function pose() {
+    const base = Math.floor(pos);
+    // Slow off the mark, then away: squared, so the card accelerates as it leaves
+    // and there is a little give around every card that is sitting square.
+    const gone = (pos - base) ** 2;
+    cards.forEach((c, i) => {
+      const s = c.style;
+      const r = i - base - gone;
+      s.zIndex = 100 - i;
+      // The card being gone to is never hidden, or it couldn't take the focus yet.
+      s.visibility = i !== idx && (i < base || r >= 3) ? 'hidden' : 'visible';
+      if (i <= base) {
+        const t = i < base ? 1 : gone;
+        s.transform = `translateY(${-112 * t}%) rotate(${-2.4 * t}deg)`;
+        s.filter = 'none';
+        s.opacity = 1;
+        return;
+      }
+      const a = Math.min(2, Math.floor(r)), k = Math.min(1, r - a);
+      const [y, scale, light, op] = PLACES[a].map((v, n) => v + (PLACES[a + 1][n] - v) * k);
+      const peek = (n) => (n ? `var(--peek-${n})` : '0rem');
+      s.transform = `translateY(calc(${y}% + ${peek(a)} * ${1 - k} + ${peek(a + 1)} * ${k})) scale(${scale})`;
+      s.filter = `brightness(${light})`;
+      s.opacity = op;
+    });
   }
+
+  const unpose = () => cards.forEach((c) => ['z-index', 'visibility', 'transform', 'filter', 'opacity'].forEach((p) => c.style.removeProperty(p)));
+
+  function atRest() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    pos = target;
+    desk.classList.remove('moving');
+    unpose();
+    // Coming back up, a card shows its end; going on, its beginning.
+    cards.forEach((c, i) => {
+      const sc = $('.card-scroll', c);
+      if (i !== idx) sc.scrollTop = i < idx && i !== 0 ? sc.scrollHeight : 0;
+    });
+    if (scrubbed && !over) history.replaceState(history.state, '', cardURL());
+    scrubbed = false;
+  }
+
+  function follow(speed) {
+    rate = speed;
+    const i = Math.round(target);
+    if (i !== idx || !ready) { idx = i; paint(); }
+    if (!ready || still.matches) { if (target === i) atRest(); return; }
+    if (pos === target && target === i) return;
+    if (raf) return pose();
+    desk.classList.add('moving');
+    pose();
+    tickT = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
+  function tick() {
+    const now = performance.now();
+    pos += (target - pos) * (1 - Math.exp(-rate * Math.min(50, now - tickT) / 1000));
+    tickT = now;
+    if (Math.abs(target - pos) < 0.002) {
+      pos = target;
+      if (Number.isInteger(target)) return atRest();
+    }
+    pose();
+    raf = requestAnimationFrame(tick);
+  }
+
+  // `need` is how much of a card has to be dealt for it to carry on when let go.
+  let way = 1;
+  function settle(need) {
+    const base = Math.floor(target), part = target - base;
+    target = part && (way > 0 ? part > need : part > 1 - need) ? base + 1 : base;
+    follow(10);
+  }
+
+  function scrub(px, limit) {
+    way = Math.sign(px);
+    let to = target + px / perCard();
+    if (limit !== undefined) to = way > 0 ? Math.min(to, limit) : Math.max(to, limit);
+    target = Math.max(0, Math.min(cards.length - 1, to));
+    scrubbed = true;
+    follow(20);
+  }
+
+  // A trackpad goes on sending events after the fingers lift, always shrinking.
+  // That coasting may finish the card it is on but not start another, so a hard
+  // flick lands on a card instead of running to the end of the deck. Nor may what
+  // is left over from scrolling inside a card move the deck.
+  let lastT = 0, lastAbs = 0, peak = 0, falling = 0, limit, spent = false;
   desk.addEventListener('wheel', (e) => {
-    if (flat.matches || e.ctrlKey || over) return;
-    const inCard = e.target.closest('.card-scroll');
-    if (inCard && canScroll(e.deltaY)) { lastT = performance.now(); lastAbs = Math.abs(e.deltaY); return; }
-    const dir = push(e);
-    if (dir) { movedT = performance.now(); goTo(idx + dir); }
+    if (flat.matches || e.ctrlKey || over || !e.deltaY) return;
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
+    const now = performance.now(), abs = Math.abs(px), dir = Math.sign(px);
+    const fresh = now - lastT > 140 || abs > lastAbs * 1.3 + 4 || dir !== way;
+    if (fresh) { peak = abs; falling = 0; limit = undefined; }
+    else {
+      peak = Math.max(peak, abs);
+      falling = abs <= lastAbs ? falling + 1 : 0;
+      if (limit === undefined && falling >= 6 && abs < peak * 0.8) limit = dir > 0 ? Math.ceil(target) : Math.floor(target);
+    }
+    lastT = now; lastAbs = abs; way = dir;
+
+    if (!raf && Number.isInteger(target) && (inLog(e.target, dir) || (e.target.closest('.card-scroll') && canScroll(dir)))) { spent = true; return; }
+    if (spent && !fresh) return;
+    spent = false;
+    scrub(px, limit);
+    clearTimeout(restT);
+    restT = setTimeout(settle, 180, 0.3);
   }, { passive: true });
 
-  // Touch: a swipe deals a card only if the card was already at that end when
-  // the finger went down, so reading to the bottom never overshoots.
+  // Touch: the finger has hold of the card, but only if the card was already at
+  // that end when it went down, so reading to the bottom never overshoots.
   let touch = null;
   desk.addEventListener('touchstart', (e) => {
-    touch = !flat.matches && e.touches.length === 1
-      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, down: !canScroll(1), up: !canScroll(-1) } : null;
+    touch = !flat.matches && !over && !inLog(e.target, 1) && !inLog(e.target, -1) && e.touches.length === 1
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, down: !!raf || !canScroll(1), up: !!raf || !canScroll(-1), has: false } : null;
   }, { passive: true });
-  desk.addEventListener('touchend', (e) => {
-    if (!touch || over) return;
-    const dy = touch.y - e.changedTouches[0].clientY;
-    const dx = touch.x - e.changedTouches[0].clientX;
-    if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) && (dy > 0 ? touch.down : touch.up)) goTo(idx + Math.sign(dy));
-    touch = null;
-  }, { passive: true });
+  desk.addEventListener('touchmove', (e) => {
+    if (!touch) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    const dy = touch.y - y;
+    if (!touch.has) {
+      if (Math.hypot(dy, touch.x - x) < 8) return;
+      if (Math.abs(dy) < Math.abs(touch.x - x) || !(dy > 0 ? touch.down : touch.up)) { touch = null; return; }
+      touch.has = true;
+      clearTimeout(restT);
+    }
+    if (e.cancelable) e.preventDefault();
+    touch.y = y;
+    if (dy) scrub(dy);
+  }, { passive: false });
+  const letGo = () => { if (touch?.has) settle(0.15); touch = null; };
+  desk.addEventListener('touchend', letGo);
+  desk.addEventListener('touchcancel', letGo);
 
   desk.addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
@@ -127,7 +256,7 @@
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      if (over !== $('#chat')) location.hash = '#chat';
+      if (location.hash === '#chat') route(); else location.hash = '#chat';
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -137,6 +266,7 @@
       else if (over.id === 'case' && e.key === 'ArrowLeft') look(step - 1);
       return;
     }
+    if (e.target.closest('input')) { if (e.key === 'Escape') e.target.blur(); return; }
     if (flat.matches) return;
     if (e.key === ' ' && e.target.closest('button, a')) return;
     const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key];
@@ -157,7 +287,7 @@
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (a) from = a;
-    if (e.target.closest('[data-close]') || e.target.id === 'chat') close();
+    if (e.target.closest('[data-close]')) close();
   }, true);
 
   function show(el) {
@@ -293,10 +423,15 @@
     const hash = location.hash;
     if (window.toPaper(hash)) return;
     const [key, slug] = hash.slice(1).split('/');
-    const overlay = (key === 'work' && slug) || key === 'writing' || key === 'chat';
+    const overlay = (key === 'work' && slug) || key === 'writing';
     if (!overlay) {
       pushed = false;
       hide();
+      if (key === 'chat') {
+        goTo(0);
+        if (flat.matches) $('#ask-luke').scrollIntoView({ behavior: first ? 'instant' : 'smooth', block: 'center' });
+        return $('#q').focus({ preventScroll: true });
+      }
       return goTo(Math.max(0, keys.indexOf(key)), false, !first);
     }
     pushed = !first;
@@ -308,12 +443,9 @@
       paintCase(c);
       show($('#case'));
       look(0, true);
-    } else if (key === 'writing') {
+    } else {
       paintPosts();
       show($('#writing'));
-    } else {
-      show($('#chat'));
-      $('#q').focus({ preventScroll: true });
     }
   }
   addEventListener('hashchange', () => route());
@@ -381,6 +513,12 @@
     return el;
   };
 
+  log.addEventListener('click', (e) => {
+    if (!e.target.matches('[data-ask]')) return;
+    $('#q').value = e.target.textContent;
+    $('#ask').requestSubmit();
+  });
+
   $('#ask').addEventListener('submit', async (e) => {
     e.preventDefault();
     const q = $('#q').value.trim();
@@ -429,13 +567,13 @@
 
   /* ---- Start ---- */
 
-  if (!/Mac|iPhone|iPad/.test(navigator.platform)) $('.prompt kbd').textContent = 'Ctrl K';
+  // The lit rim of every piece of glass (deck.css, "Glass").
+  $$('.card, .glass').forEach((el) => el.append(h('span', { className: 'rim' }, h('i'))));
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) $('#ask kbd').textContent = 'Ctrl K';
   // A deep link opens on its card; it isn't dealt to from the top.
-  if (!flat.matches) desk.style.display = 'none';
   paint();
   route(true);
-  desk.offsetWidth;
-  desk.style.display = '';
+  ready = true;
   cards.forEach((c) => spy.observe(c));
   // The fonts reflow the sections above a deep link; land on it again, unless
   // the reader has already moved.

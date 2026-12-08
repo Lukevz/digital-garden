@@ -10,27 +10,39 @@ cards in a stack, dealt off the top one at a time. The paper site is unchanged b
 **`/paper.html`**; wherever the rest of this file says `index.html` or "the landing page", it
 means that file.
 
-- `index.html` (the cards, static markup), `deck.css`, `js/deck.js`. No build, no framework.
+- `index.html` (the cards, static markup), `deck.css`, `js/deck.js`, `js/light.js`. No build, no framework.
   Case studies are `content/work.json`; the Writing overlay's list is `content/hey-world.json`
   (hand-kept, links out to HEY World). Fonts are self-hosted in `fonts/deck/`.
-- **Routes:** a hash per card (`#about` … `#contact`), `#work/<slug>`, `#writing`, `#chat`.
+- **Routes:** a hash per card (`#about` … `#contact`), `#work/<slug>`, `#writing`, and
+  `#chat` (not an overlay: the hero, with the cursor in the question box; Cmd+K goes there).
   Paper-site hashes (`#photos`, `#writing/<slug>`, `#bookshelf` …) are sent on to
   `/paper.html` by `toPaper()`, inline in the head: the vault and the chat hand those out.
 - **1rem is 10px of the 1440 x 900 design**, and the root font-size scales with the window
-  at 1240px and up (floor 8.6px, then cards scroll inside themselves). Below that the same
+  at 1240px and up (floor 8.2px, then cards scroll inside themselves). Below that the same
   markup flows in one column, still in cards.
 - **Phones have no deck** (under 760px, or on their side): the sections are full-bleed, at
   least a screen tall, on a page that scrolls, and the scroll sets the hash. The media query
   is in both deck.css ("Phones") and deck.js (`flat`); change them together. Desktop positions are all in the one `min-width: 1240px` block.
-- `data-pos` on a card (`0 1 2 rest past`) is the whole animation; `paint()` sets it and
-  deck.css does the rest. `inert` goes on `.card-in`, not `.card`, so a waiting card can
+- **The scroll drives the deck; it doesn't trigger it.** `pos` in js/deck.js is a fractional
+  card number that follows the wheel or finger, `pose()` draws it (squared, so a card
+  accelerates as it leaves), and it squares up to a card when the scrolling stops. Triggered
+  one-card-per-flick was tried and dropped. At rest `data-pos` (`0 1 2 rest past`) and
+  deck.css hold the cards; `PLACES` in the script has to match those rules.
+- `inert` goes on `.card-in`, not `.card`, so a waiting card can
   still be clicked.
 - ⚠️ The typed lines fill `backwards`, not `both`: held at the end, the last step rounds
   down and the last letter goes missing ("300" for "300+").
 - ⚠️ Arrows and box-drawing come from tiny `*-Glyphs.woff2` subsets. A new symbol needs a
   new subset, or it falls back to a system font.
-- The chat overlay talks to `api/chat.js` (Turnstile and all; transport from v2's chat).
-- **Placeholders still to fill:** the three "VISUAL SLOT" boxes, the before/after drawing in
+- **The light** (`js/light.js`, `#light`) is ONE WebGL canvas over the whole desk, cards
+  included, on `mix-blend-mode: screen`: slanted bands wavering like water, bent near the top
+  card's edge (`--lens` deep). Reduced motion gets one still frame; no WebGL, the CSS beams.
+- **Glass:** deck.js appends a `.rim` (a masked, swaying conic gradient) to every `.card` and
+  `.glass`. Corners are near square (`--edge-r`) on purpose; a rounded version was passed over.
+- **The dock** is bare icons down the left margin, opposite the card numbers, names on hover;
+  under 1240px a bar along the bottom. A text line and a glass pill were the rejected options.
+- **Ask Luke** is a window on the hero (`.ask`), kept simple on purpose. It talks to `api/chat.js` (Turnstile and all; transport from v2's chat).
+- **Placeholders still to fill:** the before/after drawing in
   the case studies, and an email address (LinkedIn stands in on the contact card).
 
 ## What this repo is
@@ -1339,7 +1351,7 @@ resolves `/` to `index.html`.
 ## Backend
 
 The chat API, the vault index, the KB-gap pipeline, and the Instagram photo sync all
-still run. The chat's front end is the card deck's `#chat` overlay (`js/deck.js`); the paper
+still run. The chat's front end is the card deck's hero window (`#chat`, `js/deck.js`); the paper
 site has none.
 
 ## Chat Assistant (api/chat.js)
