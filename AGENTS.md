@@ -8,7 +8,7 @@ This is a **static site served by a small Node dev server**: no framework, no bu
 
 ### Running the site (dev)
 - Start the dev server with `node build/dev.js` (a.k.a. `npm run dev`). It listens on `http://localhost:3000` by default (`HOST=127.0.0.1`, `PORT=3000`; both overridable via env vars).
-- `/` serves `index.html`. Sections are hash routes (`#writing`, `#photos`, `#career`, `#resources`, `#bookshelf`, …) handled in the browser by `js/paper.js`.
+- `/` serves `index.html`, the card deck (`deck.css`, `js/deck.js`). The paper site is at `/paper.html`; its sections are hash routes (`#writing`, `#photos`, `#career`, `#resources`, `#bookshelf`, …) handled in the browser by `js/paper.js`.
 - The dev server also runs the API routes the site uses (content listing, Mapbox token, Places, chat). They degrade gracefully when their keys are missing.
 - On start it adds a `date:` frontmatter field to any `content/*/*.md` that lacks one, so a fresh checkout can produce small diffs there.
 

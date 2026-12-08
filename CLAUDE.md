@@ -2,6 +2,34 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## The card deck (branch `TUI-Noir`)
+
+⚠️ **On this branch `/` is the card deck, not the paper site.** It is a rebuild from
+Luke's design canvas ("lukevz.com homepage concept", page 2, **Gradient TUI**): seven dark
+cards in a stack, dealt off the top one at a time. The paper site is unchanged but moved to
+**`/paper.html`**; wherever the rest of this file says `index.html` or "the landing page", it
+means that file.
+
+- `index.html` (the cards, static markup), `deck.css`, `js/deck.js`. No build, no framework.
+  Case studies are `content/work.json`; the Writing overlay's list is `content/hey-world.json`
+  (hand-kept, links out to HEY World). Fonts are self-hosted in `fonts/deck/`.
+- **Routes:** a hash per card (`#about` … `#contact`), `#work/<slug>`, `#writing`, `#chat`.
+  Paper-site hashes (`#photos`, `#writing/<slug>`, `#bookshelf` …) are sent on to
+  `/paper.html` by `toPaper()`, inline in the head: the vault and the chat hand those out.
+- **1rem is 10px of the 1440 x 900 design**, and the root font-size scales with the window
+  at 1240px and up (floor 8.6px, then cards scroll inside themselves). Below that the same
+  markup flows in one column. Desktop positions are all in the one `min-width: 1240px` block.
+- `data-pos` on a card (`0 1 2 rest past`) is the whole animation; `paint()` sets it and
+  deck.css does the rest. `inert` goes on `.card-in`, not `.card`, so a waiting card can
+  still be clicked.
+- ⚠️ The typed lines fill `backwards`, not `both`: held at the end, the last step rounds
+  down and the last letter goes missing ("300" for "300+").
+- ⚠️ Arrows and box-drawing come from tiny `*-Glyphs.woff2` subsets. A new symbol needs a
+  new subset, or it falls back to a system font.
+- The chat overlay talks to `api/chat.js` (Turnstile and all; transport from v2's chat).
+- **Placeholders still to fill:** the three "VISUAL SLOT" boxes, the before/after drawing in
+  the case studies, and an email address (LinkedIn stands in on the contact card).
+
 ## What this repo is
 
 lukevz.com, version 3: the paper site. One sheet of generated paper, a single
@@ -915,10 +943,10 @@ The timeline is newest first, and the order is the order of `timeline` in that f
 `content/career.json` says "percent" and "about"; check that when editing, or a
 character is set in the fallback font. Dashes are fine — `fold()` handles them.
 
-⚠️ **Instinct is two entries**: Head of Product Design (Aug 2026 - Present, `now`; four Senior
+⚠️ **Instinct is two entries**: Manager, Product Design (Aug 2026 - Present, `now`; four Senior
 Product Designers, design strategy, the internal design system) above Senior Product Designer
 (Dec 2025 - Aug 2026). `content/career.md` carries the same two. The landing bio already says
-Head of Design.
+manager of product design.
 
 ## Photographs (`js/photos.js`, `photos.css`)
 
@@ -1308,8 +1336,8 @@ resolves `/` to `index.html`.
 ## Backend
 
 The chat API, the vault index, the KB-gap pipeline, and the Instagram photo sync all
-still run, but the chat has no front end in v3 (it was v2's dock island; see below).
-Left intact so the site can grow a chat UI back without re-deriving any of it.
+still run. The chat's front end is the card deck's `#chat` overlay (`js/deck.js`); the paper
+site has none.
 
 ## Chat Assistant (api/chat.js)
 

@@ -2,7 +2,7 @@
 updated: 2026-05
 ---
 
-## Head of Product Design
+## Manager, Product Design
 **Company:** Instinct Science
 **Period:** August 2026 – Present
 **Location:** Atlanta, GA

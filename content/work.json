@@ -1,0 +1,115 @@
+{
+  "axon-labs": {
+    "tag": "CASE 01",
+    "crumb": "PROTOTYPING IN CODE",
+    "eyebrow": "INSTINCT SCIENCE / AXON LABS",
+    "headline": "Prototyping in code: how four designers kept up with 75 engineers",
+    "rows": [
+      [
+        "ROLE",
+        "Manager, Product Design"
+      ],
+      [
+        "TEAM",
+        "4 senior designers supporting about 75 engineers (19:1)"
+      ],
+      [
+        "STACK",
+        "Next.js, Vercel, MUI, Cursor, Claude Code, FigJam"
+      ],
+      [
+        "SCOPE",
+        "Axon Labs, a code-based prototyping environment for the design team"
+      ]
+    ],
+    "problem": "Engineering adopted Cursor and Claude Code and shipped faster than design could specify. Four designers spent weeks on high-fidelity Figma screens that drifted before engineering built them.",
+    "decisions": [
+      "Meet engineering on their terms. Axon Labs is a Next.js repo on Vercel, with our Figma tokens rebuilt into a Material UI theme.",
+      "Skip the off-the-shelf tools. Figma Make and Lovable are session-based, and our product is product-based.",
+      "Start in FigJam, then prove it in code. The prototype visualizes an agreement that already exists instead of being the thing people argue over."
+    ],
+    "metric": "Weeks → Hours",
+    "outcomes": [
+      "All four designers work in it, a couple of hours daily",
+      "Iteration down from days or weeks to minutes or hours",
+      "More time for flows and problem framing",
+      "CPTO backing: strategy framework and clickable artifact"
+    ],
+    "hind": "The tooling isn’t the hard part. Prototyping in code speeds iteration and fragments your source of truth, and only a designer who shepherds the project keeps it honest."
+  },
+  "pwc-design-system": {
+    "tag": "CASE 02",
+    "crumb": "PWC DESIGN SYSTEM",
+    "eyebrow": "PWC / GLOBAL DESIGN SYSTEM",
+    "headline": "Designing a system that scaled beyond its tools",
+    "rows": [
+      [
+        "ROLE",
+        "Senior Designer to Design System Manager"
+      ],
+      [
+        "TEAM",
+        "Co-led a ~30-person design and engineering team, with 3 direct reports"
+      ],
+      [
+        "TIMELINE",
+        "2021 to 2025"
+      ],
+      [
+        "SCOPE",
+        "120+ designers, 300+ product teams (3,000+ products), 40+ territories"
+      ]
+    ],
+    "problem": "A stack of Sketch, Abstract, InVision and Zeplin cost designers about 3.5 hours a week, and a 30-person team cannot govern thousands of products. Whatever we shipped had to scale on its own.",
+    "decisions": [
+      "Move 120+ designers to Figma. I built the business case, rebuilt most of the system there, and ran weekly office hours for six months.",
+      "Hand control to the people closest to the work: shared patterns, a community Marketplace, and a Champions network.",
+      "Solve accessibility at the system level. A variable architecture and a high-contrast mode made the glass morphism refresh adoptable."
+    ],
+    "metric": "300+",
+    "outcomes": [
+      "Product teams relying on the system",
+      "Four tools into Figma, ~3.5 hrs/week saved each",
+      "86+ pattern requests fielded, 12 patterns launched",
+      "Five custom GPTs saved managers up to 30% a week"
+    ],
+    "hind": "The Marketplace is the call I’d change. I wrapped it in too much review and recreated the bottleneck. Next time: anyone contributes, and verification is earned through adoption."
+  },
+  "puffin": {
+    "tag": "CASE 03",
+    "crumb": "PUFFIN",
+    "eyebrow": "PRODUCT / 2026",
+    "headline": "Shipping a live iOS app with a multi-agent AI pipeline",
+    "rows": [
+      [
+        "ROLE",
+        "Solo designer and builder"
+      ],
+      [
+        "TEAM",
+        "No human engineers. Claude, ChatGPT, Gemini and Grok CLIs"
+      ],
+      [
+        "TIME",
+        "Two to four hours a week"
+      ],
+      [
+        "STACK",
+        "SwiftUI, Apple Watch, Supabase"
+      ]
+    ],
+    "problem": "Fitness apps run on guilt, streaks and dense dashboards. I wanted a low-pressure walking companion, closer to Baymax than a performance tracker, without hiring an engineer or spending months learning SwiftUI.",
+    "decisions": [
+      "Run agents like an engineering org. Isolated git worktrees, parallel branches, and spec-first work: my job is constraints and state transitions.",
+      "Never let one model grade its own homework. Diffs route across Claude, ChatGPT, Gemini and Grok, which kills single-model sycophancy.",
+      "Kill the working branch. Static 2D avatar layers would not scale to merch, so I pivoted to a declarative 3D architecture."
+    ],
+    "metric": "Live",
+    "outcomes": [
+      "Free on the iOS App Store, iPhone and Apple Watch",
+      "Continuous shipping via a headless agent pipeline",
+      "About 10 users as of November"
+    ],
+    "hind": "With no human reading every line, the bottleneck moves from generation to verification. Building Puffin gave me firsthand intuition for where agents silently drift."
+  }
+}
