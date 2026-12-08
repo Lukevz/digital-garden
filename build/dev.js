@@ -38,6 +38,7 @@ const mimeTypes = {
   '.js': 'application/javascript',
   '.json': 'application/json',
   '.md': 'text/markdown',
+  '.pdf': 'application/pdf',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',

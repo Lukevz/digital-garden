@@ -142,6 +142,14 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 .log a{color:var(--sage);text-decoration:underline;text-underline-offset:.3rem}
 .log button{text-align:left;color:var(--soft);border-bottom:1px solid rgba(255,255,255,.18);transition:color .2s,border-color .2s}
 .log button:hover{color:var(--hi);border-color:var(--sage)}
+/* Thinking & streaming states (adapted from aicss.dev to the TUI palette) */
+.log .ai-think{display:inline-block;color:transparent;-webkit-text-fill-color:transparent;
+  background:linear-gradient(90deg,var(--dim) 0%,var(--dim) 30%,var(--hi) 46%,var(--sage) 50%,var(--hi) 54%,var(--dim) 70%,var(--dim) 100%);
+  background-size:300% 100%;-webkit-background-clip:text;background-clip:text;
+  animation:ai-shine 2.25s cubic-bezier(.25,.1,.25,1) infinite}
+@keyframes ai-shine{0%,18%{background-position:100% 0}82%,100%{background-position:0% 0}}
+.log .ai-caret{display:inline-block;width:.7rem;height:1.45rem;margin-left:.2rem;vertical-align:-.25rem;background:var(--sage);animation:blink 1s step-end infinite}
+.log .ai-caret.is-streaming{animation:none;opacity:1}
 .ask form{flex:none;display:flex;align-items:center;gap:1.2rem;padding:0 1.2rem 0 2.2rem;border-top:1px solid rgba(255,255,255,.1);transition:border-color .2s}
 .ask form:focus-within{border-color:var(--sage)}
 .ask label{font-weight:700;color:var(--sage)}
@@ -253,6 +261,8 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 .over-bar{position:absolute;z-index:2;inset:0 0 auto;height:6.4rem;display:flex;align-items:center;justify-content:center;padding:0 2.8rem;border-bottom:1px solid var(--line);background:rgba(20,17,31,.35);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);font:400 1.1rem var(--label);letter-spacing:.2em;color:var(--dim)}
 .over-bar button{position:absolute;left:2.4rem;padding:1.4rem .4rem;letter-spacing:inherit;color:var(--ink)}
 .over-bar button:hover{color:var(--sage)}
+.over-act{position:absolute;right:2.4rem;padding:.9rem 1.4rem;border:1px solid rgba(255,255,255,.24);border-radius:2px;color:var(--ink);letter-spacing:inherit;transition:border-color .2s,color .2s,background .2s}
+.over-act:hover{border-color:var(--sage);color:var(--sage);background:rgba(156,199,184,.08)}
 
 /* A case study is one long board. Wide, the camera moves over it (js/deck.js);
    narrow, it is the same panels in a column. */
@@ -306,6 +316,11 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 .post h3{font:600 2.2rem/1.25 var(--display);color:var(--hi)}
 .post p{margin-top:.8rem;font-size:1.5rem;line-height:1.5;color:var(--body)}
 
+/* Resume */
+.resume-wrap{position:absolute;z-index:1;inset:6.4rem 0 0;display:flex;justify-content:center;padding:2.4rem}
+.resume-frame{width:min(100%,96rem);height:100%;overflow:hidden;border-radius:var(--edge-r)}
+.resume-frame iframe{display:block;width:100%;height:100%;border:0;background:#141417}
+
 @media (min-width:700px){
   .post{grid-template-columns:12rem 1fr auto}
   .post time b{display:block;margin:.6rem 0 0}
@@ -313,13 +328,19 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 @media (max-width:480px){
   .over-bar{justify-content:flex-end;padding:0 2rem;letter-spacing:.1em}
   .over-bar button{left:1.6rem}
+  .over--resume .over-bar>span{display:none}
+  .over-act{right:1.6rem;padding:.7rem 1rem}
+  .resume-wrap{padding:1.2rem}
 }
 
 /* Tablets and small windows: still a column, but not a phone's. */
 @media (min-width:760px) and (max-width:1239px){
   .stage{max-width:96rem;padding:4rem 4rem 5rem}
-  .card--about .stage{display:grid;grid-template-columns:26rem 1fr;gap:0 4rem;align-items:start}
-  .card--about .stage>:is(.eyebrow,.now){grid-column:1/-1}
+  .card--about .stage{display:grid;grid-template-columns:28rem 1fr;gap:0 4rem;align-items:stretch}
+  .card--about .eyebrow{grid-column:1/-1}
+  .card--about .portrait{grid-column:1;grid-row:2/span 2;width:100%;height:100%;min-height:36rem;object-fit:cover;object-position:50% 18%;margin:0}
+  .card--about .about-copy{grid-column:2;grid-row:2}
+  .card--about .now{grid-column:2;grid-row:3}
   .proj{display:grid;grid-template-columns:1fr 1fr;gap:3.2rem;align-items:center}
   .proj .meta{margin-top:0}
 }
@@ -364,12 +385,18 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   h1{font-size:3.8rem}
   .lede{font-size:1.8rem}
 
-  .portrait{left:8rem;top:12rem;width:34rem;height:44.2rem;object-fit:cover;margin:0}
-  .about-copy{left:56rem;top:12rem;width:63rem}
-  .about-copy h2{margin-bottom:2.8rem}
-  .about-copy>p:not(.actions){font-size:1.9rem}
-  .about-copy .actions{margin-top:3.4rem}
-  .now{left:56rem;top:55.6rem;width:63rem;margin:0}
+  .card--about .card-scroll{inset:0}
+  .card--about .stage{width:100%;height:auto;min-height:100%;margin:0;padding:7.2rem 8rem 5.6rem calc(clamp(40rem,39%,62rem) + 7.2rem)}
+  .card--about .stage>*{position:relative}
+  .card--about .portrait{position:absolute;inset:0 auto 0 0;width:clamp(40rem,39%,62rem);height:100%;object-fit:cover;object-position:50% 18%;margin:0;border:0;border-right:1px solid var(--line);box-shadow:none}
+  .card--about .eyebrow{left:auto;top:auto;margin-bottom:3.6rem}
+  .card--about .about-copy{left:auto;top:auto;width:auto;max-width:63rem}
+  .card--about .about-copy h2{margin-bottom:2.8rem}
+  .card--about .about-copy>p:not(.actions){font-size:1.9rem}
+  .card--about .about-copy .actions{margin-top:3.4rem}
+  .card--about .now{left:auto;top:auto;width:auto;max-width:63rem;margin:5.2rem 0 0}
+  .card--about .card-foot{pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.85)}
+  .card--about .card-foot button{pointer-events:auto}
 
   .do-head{left:8rem;top:12rem;width:34rem}
   .do-head h2{line-height:1.15}
@@ -460,6 +487,7 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   .card[data-pos="past"]{transform:none}
   .over{transform:none;transition:opacity .2s linear}
   .world.move{transition:none}
+  .log .ai-think{color:var(--dim);-webkit-text-fill-color:var(--dim);background:none}
 }
 
 /* No script: the cards are simply a page. */

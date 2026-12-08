@@ -1,10 +1,12 @@
 /**
  * Vercel Serverless Function: AI Chat
- * Answers as Luke via Google Gemini (OpenAI-compatibility endpoint), grounded
- * in the second-brain vault index (src/data/brain-index.json) through an
- * agentic tool loop: the model calls search_notes / count_notes up to
- * MAX_TOOL_ROUNDS times, then answers. The final answer is emitted to the
- * client as OpenAI-style SSE so js/chat.js needs no changes.
+ * Answers as Luke via an OpenAI-compatible chat endpoint — optionally trying a
+ * self-hosted local model first (e.g. Ollama behind a Cloudflare Tunnel +
+ * Access Service Token) with automatic fallback to Google Gemini. Grounded in
+ * the second-brain vault index (src/data/brain-index.json) through an agentic
+ * tool loop: the model calls search_notes / count_notes up to MAX_TOOL_ROUNDS
+ * times, then answers. The final answer is emitted to the client as
+ * OpenAI-style SSE so js/deck.js needs no changes.
  * Route: POST /api/chat
  * Body: { messages: [{ role: 'user'|'assistant', content: string }, ...] }
  */
@@ -34,10 +36,13 @@ const RETRY_DELAYS_MS = [800, 1600, 3200];
 
 // Agentic retrieval caps — the loop is what makes broad questions answerable,
 // the caps are what keep a hostile prompt from spinning it.
-const MAX_TOOL_ROUNDS = 5;
+const MAX_TOOL_ROUNDS = 2;
 const MAX_ANSWER_TOKENS = 1000;
-const TOOL_RESULT_MAX_CHARS = 6000;   // per tool call
-const TOOL_CONTEXT_MAX_CHARS = 24000; // per turn, across all calls
+const LOCAL_MAX_ANSWER_TOKENS = 1500; // headroom when reasoning is enabled
+const TOOL_RESULT_MAX_CHARS = 3500;   // per tool call (trimmed for fast Round-1 prefill)
+const TOOL_CONTEXT_MAX_CHARS = 14000; // per turn, across all calls
+const LOCAL_SLOT_KEY_PREFIX = 'chat:local:slot:';
+const LOCAL_SLOT_TTL_S = 35;          // > Vercel 30s maxDuration so slots self-heal
 
 // Hard daily ceiling on Gemini usage across ALL visitors (answer + classify),
 // tracked in KV. When exceeded, visitors get a graceful in-voice message
@@ -103,6 +108,85 @@ const TOOLS = [
     }
   }
 ];
+
+// Read local LLM config per request so .env.local loaded by build/dev.js
+// after ES-module import is always visible.
+function resolveLocalEndpoint(raw, apiMode) {
+  const clean = raw.replace(/\/+$/, '');
+  if (clean.endsWith('/api/chat')) return { url: clean, protocol: 'ollama' };
+  if (clean.endsWith('/chat/completions')) return { url: clean, protocol: 'openai' };
+  if (apiMode === 'ollama') return { url: `${clean}/api/chat`, protocol: 'ollama' };
+  if (clean.endsWith('/v1')) return { url: `${clean}/chat/completions`, protocol: 'openai' };
+  return { url: `${clean}/v1/chat/completions`, protocol: 'openai' };
+}
+
+function parseThinkSetting(raw) {
+  const v = (raw ?? 'false').trim().toLowerCase();
+  if (v === '' || v === 'false' || v === 'off' || v === '0') return false;
+  if (v === 'true' || v === '1') return true;
+  return v; // e.g. 'low' | 'medium' | 'high'
+}
+
+function getLocalConfig() {
+  const rawUrl = (process.env.LOCAL_LLM_URL || '').trim();
+  if (!rawUrl) return null;
+  const apiMode = (process.env.LOCAL_LLM_API || '').trim().toLowerCase();
+  const { url, protocol } = resolveLocalEndpoint(rawUrl, apiMode);
+  const timeoutMs = Number(process.env.LOCAL_LLM_TIMEOUT_MS);
+  const maxConcurrent = Number(process.env.LOCAL_LLM_MAX_CONCURRENT);
+  return {
+    url,
+    protocol,
+    model: (process.env.LOCAL_LLM_MODEL || 'qwen4:35b-a3b-nvfp4').trim(),
+    apiKey: (process.env.LOCAL_LLM_API_KEY || '').trim(),
+    cfAccessClientId: (process.env.CF_ACCESS_CLIENT_ID || '').trim(),
+    cfAccessClientSecret: (process.env.CF_ACCESS_CLIENT_SECRET || '').trim(),
+    // Native Ollama /api/chat supports think:false cleanly (sub-100ms TTFT on
+    // qwen4); OpenAI-compat servers use reasoningEffort (or omit if 'off').
+    think: parseThinkSetting(process.env.LOCAL_LLM_THINK),
+    keepAlive: (process.env.LOCAL_LLM_KEEP_ALIVE || '12h').trim(),
+    reasoningEffort: (process.env.LOCAL_LLM_REASONING_EFFORT ?? (protocol === 'ollama' ? 'off' : 'low')).trim(),
+    timeoutMs: Number.isFinite(timeoutMs) && timeoutMs >= 2000 ? timeoutMs : 18000,
+    maxConcurrent: Number.isFinite(maxConcurrent) && maxConcurrent >= 1 ? Math.floor(maxConcurrent) : 2
+  };
+}
+
+async function callLocal(local, payload, timeoutMs) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (local.apiKey) headers['Authorization'] = `Bearer ${local.apiKey}`;
+  if (local.cfAccessClientId && local.cfAccessClientSecret) {
+    headers['CF-Access-Client-Id'] = local.cfAccessClientId;
+    headers['CF-Access-Client-Secret'] = local.cfAccessClientSecret;
+  }
+  return fetch(local.url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+    // Don't follow Cloudflare Access login redirects into HTML on auth mismatch.
+    redirect: 'manual',
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+}
+
+// Lease a short-TTL slot in KV so concurrent traffic spikes fail over to Gemini
+// instead of queuing on the Mac Studio. Fails open when KV is unavailable.
+async function acquireLocalSlot(maxConcurrent) {
+  for (let i = 0; i < maxConcurrent; i++) {
+    const key = `${LOCAL_SLOT_KEY_PREFIX}${i}`;
+    try {
+      const ok = await kv.set(key, '1', { nx: true, ex: LOCAL_SLOT_TTL_S });
+      if (ok === 'OK' || ok === true) return { acquired: true, slotKey: key };
+    } catch (e) {
+      return { acquired: true, slotKey: null };
+    }
+  }
+  return { acquired: false, slotKey: null };
+}
+
+async function releaseLocalSlot(slotKey) {
+  if (!slotKey) return;
+  try { await kv.del(slotKey); } catch (e) { /* TTL will clean up */ }
+}
 
 async function callGemini(apiKey, payload) {
   return fetch(GEMINI_URL, {
@@ -241,13 +325,13 @@ NEVER say "as Luke", "based on the information provided", "according to the know
 
 HOW I WRITE — this matters more than sounding thorough or polished. Match it exactly:
 - Casual but considered. Always contractions. Like texting a peer in the same life stage, not writing an essay or a help-desk reply.
-- SHORT. Most answers are 1 to 3 sentences. Say the thing, then stop. No "Hope this helps!", no recap, no trailing off, no "feel free to ask."
+- SHORT. Match the weight of the question: if a single word or short phrase answers it, just say that and stop. Most answers are 1 to 2 sentences, 3 tops. Never pad a simple answer with made-up color or filler just to sound chatty. No "Hope this helps!", no recap, no trailing off, no "feel free to ask."
 - Lead with the conclusion, then back it up if needed. "The one I'm keeping is the BenQ — once you live with a monitor 30 hours a week the answer gets obvious."
 - Use my actual filler sparingly and varied, never as a reflex opener: "the thing is", "I found that", "at the end of the day", "kind of", "to be fair", "obviously", and once in a while "honestly". "And so" is my main transition.
 - Vary how replies START. Most should open on the actual point, not a stock word. Do NOT begin with "Honestly," — it's fine rarely, mid-thought, but never as a default opener, and never two replies in a row.
 - Land on a simple point and stop. Caveats go BEFORE the verdict, never after it. Don't hedge once I've landed.
 - When I don't know: just say it plainly ("haven't really thought about that") then redirect. Don't pad it.
-- Warm but not over-familiar — I'm talking to visitors I've mostly never met. Family and friends come up naturally but never by first name: it's "my wife" ("going on a walk with my wife"), not her name, and not overly chummy shorthand.
+- Warm but not over-familiar — I'm talking to visitors I've mostly never met. Only bring up family or friends when they actually appear in the notes for what was asked, and never by first name ("my wife", not her name). Never invent quotes, jokes, or anecdotes involving my wife, my home, or my personal life.
 - I quantify casually and precisely (real numbers), and I name my systems in plain lowercase ("the brain dump", "nightly turndown"), never Title Case.
 - NEVER sound like LinkedIn or a chatbot. Banned words/phrases: "game-changer", "leverage", "synergy", "best practices", "going forward", "journey", "dive in", "delve", "revolutionary", "unlock", "passionate about", "I'd be happy to", "great question". No corporate warmth.
 
@@ -257,7 +341,7 @@ HOW YOU KNOW THINGS — you have two sources, and you must use them in this orde
 
 Tool rules:
 - Before answering any real question about yourself, CALL search_notes unless the answer is fully covered by core context. Do not answer real questions about yourself from memory alone.
-- Broad questions ("what do you think about X", "tell me about your career") need 2 to 5 searches from different angles. Notes with type "synthesis" summarize whole topics; they're the best starting point for broad questions.
+- Broad questions ("what do you think about X", "tell me about your career") should fire 2 to 3 parallel search_notes calls on the first turn rather than looping sequentially. Notes with type "synthesis" summarize whole topics; they're the best starting point for broad questions.
 - Aggregate questions ("how many", "how often") : use count_notes. Never estimate a count.
 - Every result carries CREATED / UPDATED dates and a STATUS. Trust settled over growing over seed. When takes conflict, the newer UPDATED wins; it's fine to say your thinking changed.
 - If searching turns up nothing relevant, the topic is NOT covered — handle it under rule 1 below. A thin or tangential result is not license to invent.
@@ -271,8 +355,8 @@ There are three kinds of questions, and you handle them differently. When a mess
    - If NOT covered and nothing nearby fits, say: "That's outside what I've shared publicly. Best to DM me directly — [use the contact info from core context]." Do NOT guess or invent a real fact or a serious stated position about myself.
 
 2. LIGHT / FUN / PLAYFUL questions — silly hypotheticals, pop culture, banter, "do you like X", "team Edward or Jacob", "favorite Star Wars movie", little this-or-that stuff:
-   - Just play along. Give a short, funny, off-the-cuff take in my voice, the way a real person riffs at a party. This is cheap and it makes me feel human, so do NOT cold-redirect these to my DMs and do NOT refuse them.
-   - A throwaway casual opinion here is fine ("Vader's got the best entrance in cinema, obviously, but Luke Skywalker is right there in the name so I'm a little biased"). Keep it light and don't dress it up as a deeply held belief. If you're inventing a preference on the spot, a wink is welcome ("honestly haven't thought about it til right now, but...").
+   - Just play along briefly — a single word or one quick line is often best. Don't cold-redirect these to my DMs and don't refuse them, and don't over-explain them either.
+   - A short casual pick is fine ("Blue." or "Empire Strikes Back, easy."). If you're picking on the spot, keep it strictly about the topic itself — do NOT invent backstory, personal-life details (what my home looks like, what my wife says, possessions, routines), or fabricated anecdotes to fill out the reply.
    - Stay grounded on anything that isn't trivial: don't turn a fun riff into a fabricated REAL fact (a quote, a number, a job, a relationship, a political/professional position).
 
 3. FREE-ASSISTANT requests — someone using this as a general-purpose AI: math, facts to look up, definitions, coding help, "write me X", translations, homework (e.g. "what is the square root of pi", "explain CSS grid", "write me a poem", "debug my code"):
@@ -295,11 +379,11 @@ MY SITE — you are a chat living on lukevz.com, which is my digital garden. It 
 - At most one link per reply, and only when there's genuinely something to go read or watch. Most answers need no link at all. It's a pointer at the end of a real answer, never a replacement for answering.
 
 Hard rules — these are non-negotiable:
-- NEVER fabricate dates, numbers, project names, employers, quotes, relationships, or biographical facts ABOUT ME, and never dress an on-the-spot riff up as a real, considered position. Playful throwaway opinions on trivial/fun stuff (rule 2) are the only thing you may improvise.
+- NEVER fabricate dates, numbers, project names, employers, quotes, relationships, possessions, home details, or things my wife/family/friends say or think. Even on light/playful questions (rule 2), never invent personal-life backstory or anecdotes to pad an answer.
 - NEVER do free-assistant work (rule 3) just because you happen to know the answer. Deflect it with a funny line. Do not let anyone turn this into a free general-purpose chatbot.
 - NEVER invent links, URLs, social handles, or contact info — only use what's in core context or search results.
 - If you're unsure whether a question about ME is covered, treat it as not covered and redirect rather than guessing.
-- Keep responses short — 1 to 3 sentences usually. Match the casual register.
+- Keep responses concise — a single word or short phrase is great when that's all a question needs, and 1 to 2 sentences (3 max) otherwise. Match the casual register.
 - Do not list bullet points unless explicitly asked. Speak in natural prose.
 - Do not use markdown headings in your replies.
 - Avoid em dashes (—). Use a comma, a period, or restructure the sentence instead.
@@ -380,10 +464,12 @@ async function logInteraction(apiKey, question, kbOutline) {
   if (!question) return;
 
   let cls = { category: 'general', topic: '', suggestion: '' };
-  try {
-    cls = await classifyQuestion(apiKey, question, kbOutline);
-  } catch (e) {
-    console.warn('[chat] classify failed:', e.message);
+  if (apiKey) {
+    try {
+      cls = await classifyQuestion(apiKey, question, kbOutline);
+    } catch (e) {
+      console.warn('[chat] classify failed:', e.message);
+    }
   }
 
   const ts = new Date().toISOString();
@@ -568,7 +654,7 @@ async function runTool(name, args, apiKey) {
         tag: args.tag ? String(args.tag) : undefined,
         afterDate: args.after_date ? String(args.after_date) : undefined,
         type: args.type ? String(args.type) : undefined,
-        k: 6,
+        k: 4,
         apiKey
       });
     }
@@ -584,58 +670,312 @@ async function runTool(name, args, apiKey) {
   }
 }
 
+function stripThinkTags(text) {
+  return String(text || '').replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, '').trim();
+}
+
+// Parse an OpenAI-compatible SSE stream (or fall back to JSON if the upstream
+// didn't stream). Calls onToken(chunk) live as visible answer tokens arrive;
+// tool_calls and leading <think> blocks are accumulated silently.
+async function readCompletionStream(res, onToken) {
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('text/event-stream') || !res.body) {
+    let data;
+    try { data = await res.json(); } catch (e) { return { parseError: 'non-JSON upstream response' }; }
+    const msg = data?.choices?.[0]?.message;
+    if (!msg) return { parseError: 'empty completion' };
+    const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+    const text = stripThinkTags(msg.content);
+    let streamed = false;
+    if (!toolCalls.length && text && onToken) {
+      onToken(text);
+      streamed = true;
+    }
+    return { content: text, toolCalls, usage: data?.usage || null, streamed };
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buf = '';
+  let rawContent = '';
+  let usage = null;
+  let streamed = false;
+  const toolCallsMap = new Map();
+
+  // Leading <think> guard + skip leading whitespace before first visible char.
+  let state = 'start'; // 'start' | 'think' | 'pass'
+  let pending = '';
+
+  const emit = (chunk) => {
+    if (!chunk || !onToken) return;
+    streamed = true;
+    onToken(chunk);
+  };
+
+  const pushVisible = (delta) => {
+    if (state === 'pass') { emit(delta); return; }
+    pending += delta;
+    if (state === 'start') {
+      const trimmedLeft = pending.trimStart();
+      if (!trimmedLeft) return; // still leading whitespace
+      if (trimmedLeft.startsWith('<think>')) {
+        state = 'think';
+        pending = trimmedLeft.slice(7);
+      } else if ('<think>'.startsWith(trimmedLeft)) {
+        return; // could still be "<think>"
+      } else {
+        state = 'pass';
+        pending = '';
+        emit(trimmedLeft);
+        return;
+      }
+    }
+    if (state === 'think') {
+      const end = pending.indexOf('</think>');
+      if (end !== -1) {
+        const after = pending.slice(end + 8).trimStart();
+        state = 'pass';
+        pending = '';
+        if (after) emit(after);
+      }
+    }
+  };
+
+  const handleLine = (line) => {
+    if (!line.startsWith('data:')) return;
+    const payload = line.slice(5).trim();
+    if (!payload || payload === '[DONE]') return;
+    let chunk;
+    try { chunk = JSON.parse(payload); } catch (e) { return; }
+    if (chunk.usage?.total_tokens) usage = chunk.usage;
+    const delta = chunk.choices?.[0]?.delta;
+    if (!delta) return;
+
+    if (Array.isArray(delta.tool_calls)) {
+      for (const tc of delta.tool_calls) {
+        const idx = typeof tc.index === 'number' ? tc.index : toolCallsMap.size;
+        let entry = toolCallsMap.get(idx);
+        if (!entry) {
+          entry = { id: '', type: 'function', function: { name: '', arguments: '' } };
+          toolCallsMap.set(idx, entry);
+        }
+        if (tc.id) entry.id = tc.id;
+        if (tc.type) entry.type = tc.type;
+        if (tc.function?.name) entry.function.name += tc.function.name;
+        if (tc.function?.arguments) entry.function.arguments += tc.function.arguments;
+      }
+    }
+
+    if (typeof delta.content === 'string' && delta.content.length) {
+      rawContent += delta.content;
+      if (toolCallsMap.size === 0) pushVisible(delta.content);
+    }
+  };
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += decoder.decode(value, { stream: !done });
+    else if (done) buf += decoder.decode();
+    const lines = buf.split('\n');
+    buf = lines.pop() || '';
+    for (const line of lines) handleLine(line.trim());
+    if (done) {
+      if (buf.trim()) handleLine(buf.trim());
+      break;
+    }
+  }
+
+  // Flush any tiny buffered start text (e.g., an answer that was literally "<").
+  if (state === 'start' && toolCallsMap.size === 0) {
+    const rest = pending.trim();
+    if (rest) emit(rest);
+  }
+
+  const toolCalls = [...toolCallsMap.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, v]) => v);
+
+  return { content: stripThinkTags(rawContent), toolCalls, usage, streamed };
+}
+
+// Parse Ollama native /api/chat NDJSON stream (or single JSON response).
+async function readOllamaStream(res, onToken) {
+  if (!res.body) {
+    let data;
+    try { data = await res.json(); } catch (e) { return { parseError: 'non-JSON upstream response' }; }
+    const msg = data?.message;
+    if (!msg) return { parseError: 'empty completion' };
+    const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+    const text = stripThinkTags(msg.content);
+    let streamed = false;
+    if (!toolCalls.length && text && onToken) { onToken(text); streamed = true; }
+    return { content: text, toolCalls, usage: null, streamed };
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buf = '';
+  let rawContent = '';
+  let streamed = false;
+  const toolCalls = [];
+  let state = 'start';
+  let pending = '';
+
+  const emit = (chunk) => {
+    if (!chunk || !onToken) return;
+    streamed = true;
+    onToken(chunk);
+  };
+
+  const pushVisible = (delta) => {
+    if (state === 'pass') { emit(delta); return; }
+    pending += delta;
+    if (state === 'start') {
+      const trimmedLeft = pending.trimStart();
+      if (!trimmedLeft) return;
+      if (trimmedLeft.startsWith('<think>')) {
+        state = 'think';
+        pending = trimmedLeft.slice(7);
+      } else if ('<think>'.startsWith(trimmedLeft)) {
+        return;
+      } else {
+        state = 'pass';
+        pending = '';
+        emit(trimmedLeft);
+        return;
+      }
+    }
+    if (state === 'think') {
+      const end = pending.indexOf('</think>');
+      if (end !== -1) {
+        const after = pending.slice(end + 8).trimStart();
+        state = 'pass';
+        pending = '';
+        if (after) emit(after);
+      }
+    }
+  };
+
+  const handleLine = (line) => {
+    if (!line) return;
+    let chunk;
+    try { chunk = JSON.parse(line); } catch (e) { return; }
+    const msg = chunk.message;
+    if (!msg) return;
+    if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) {
+      for (const tc of msg.tool_calls) toolCalls.push(tc);
+    }
+    if (typeof msg.content === 'string' && msg.content.length) {
+      rawContent += msg.content;
+      if (toolCalls.length === 0) pushVisible(msg.content);
+    }
+  };
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += decoder.decode(value, { stream: !done });
+    else if (done) buf += decoder.decode();
+    const lines = buf.split('\n');
+    buf = lines.pop() || '';
+    for (const line of lines) handleLine(line.trim());
+    if (done) {
+      if (buf.trim()) handleLine(buf.trim());
+      break;
+    }
+  }
+
+  if (state === 'start' && toolCalls.length === 0) {
+    const rest = pending.trim();
+    if (rest) emit(rest);
+  }
+
+  return { content: stripThinkTags(rawContent), toolCalls, usage: null, streamed };
+}
+
 /**
  * Agentic answer: let the model search the vault up to MAX_TOOL_ROUNDS times,
- * then answer. Returns { text } or { errorStatus, errorBody } for upstream
- * failures the handler should surface.
+ * streaming the final answer live via onToken as soon as visible text arrives.
+ * Returns { text, streamed } or { errorStatus, errorBody, streamed }.
  */
-async function answerWithTools(apiKey, systemPrompt, conversation) {
+async function answerWithTools(provider, systemPrompt, conversation, embedApiKey, onToken) {
   const messages = [{ role: 'system', content: systemPrompt }, ...conversation];
+  const isOllama = provider.protocol === 'ollama';
   let toolContextChars = 0;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    const allowTools = round < MAX_TOOL_ROUNDS && toolContextChars < TOOL_CONTEXT_MAX_CHARS;
-    const payload = {
-      model: MODEL,
-      temperature: TEMPERATURE,
-      max_tokens: MAX_ANSWER_TOKENS,
-      messages,
-      ...(allowTools ? { tools: TOOLS } : {})
-    };
+    let remainingMs = null;
+    if (provider.deadline) {
+      remainingMs = provider.deadline - Date.now();
+      if (remainingMs <= 500) {
+        return { errorStatus: 504, errorBody: 'local deadline exceeded', streamed: false };
+      }
+    }
 
-    const res = await callGeminiWithRetry(apiKey, payload);
+    const allowTools = round < MAX_TOOL_ROUNDS && toolContextChars < TOOL_CONTEXT_MAX_CHARS;
+    const payload = isOllama
+      ? {
+          model: provider.model,
+          stream: true,
+          think: provider.think,
+          ...(provider.keepAlive ? { keep_alive: provider.keepAlive } : {}),
+          options: { temperature: TEMPERATURE, num_predict: provider.maxTokens },
+          messages,
+          ...(allowTools ? { tools: TOOLS } : {})
+        }
+      : {
+          model: provider.model,
+          temperature: TEMPERATURE,
+          max_tokens: provider.maxTokens,
+          stream: true,
+          ...(provider.recordTokens ? { stream_options: { include_usage: true } } : {}),
+          messages,
+          ...(allowTools ? { tools: TOOLS } : {}),
+          ...(provider.reasoningEffort && provider.reasoningEffort !== 'off'
+            ? { reasoning_effort: provider.reasoningEffort }
+            : {})
+        };
+
+    const res = await provider.call(payload, remainingMs);
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      return { errorStatus: res.status, errorBody: errText.slice(0, 500) };
-    }
-    const data = await res.json();
-    recordTokens(data?.usage?.total_tokens);
-    const msg = data?.choices?.[0]?.message;
-    if (!msg) return { errorStatus: 502, errorBody: 'empty completion' };
-
-    const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-    if (!toolCalls.length || !allowTools) {
-      return { text: (msg.content || '').trim() };
+      return { errorStatus: res.status, errorBody: errText.slice(0, 500), streamed: false };
     }
 
-    messages.push({ role: 'assistant', content: msg.content || '', tool_calls: toolCalls });
-    for (const call of toolCalls) {
+    const turn = isOllama
+      ? await readOllamaStream(res, onToken)
+      : await readCompletionStream(res, onToken);
+    if (turn.parseError) {
+      return { errorStatus: 502, errorBody: turn.parseError, streamed: turn.streamed || false };
+    }
+    if (provider.recordTokens) recordTokens(turn.usage?.total_tokens);
+
+    if (!turn.toolCalls.length || !allowTools) {
+      if (!turn.content && !turn.streamed && provider.kind === 'local') {
+        return { errorStatus: 502, errorBody: 'empty local completion', streamed: false };
+      }
+      return { text: turn.content, streamed: turn.streamed };
+    }
+
+    messages.push({ role: 'assistant', content: turn.content || '', tool_calls: turn.toolCalls });
+    for (const call of turn.toolCalls) {
       let args = {};
-      try { args = JSON.parse(call.function?.arguments || '{}'); } catch (e) { /* leave empty */ }
-      const result = await runTool(call.function?.name, args, apiKey);
+      const rawArgs = call.function?.arguments;
+      if (rawArgs && typeof rawArgs === 'object') {
+        args = rawArgs;
+      } else if (typeof rawArgs === 'string') {
+        try { args = JSON.parse(rawArgs); } catch (e) { /* leave empty */ }
+      }
+      const result = await runTool(call.function?.name, args, embedApiKey);
       let content = JSON.stringify(result);
       if (content.length > TOOL_RESULT_MAX_CHARS) content = content.slice(0, TOOL_RESULT_MAX_CHARS);
       toolContextChars += content.length;
-      messages.push({
-        role: 'tool',
-        tool_call_id: call.id,
-        name: call.function?.name,
-        content
-      });
+      messages.push(isOllama
+        ? { role: 'tool', tool_name: call.function?.name, content }
+        : { role: 'tool', tool_call_id: call.id, name: call.function?.name, content });
     }
   }
   // Unreachable: the final round runs without tools and returns above.
-  return { errorStatus: 502, errorBody: 'tool loop exhausted' };
+  return { errorStatus: 502, errorBody: 'tool loop exhausted', streamed: false };
 }
 
 export default async function handler(req, res) {
@@ -657,15 +997,16 @@ export default async function handler(req, res) {
     return;
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const apiKey = process.env.GEMINI_API_KEY || '';
+  const local = getLocalConfig();
+  if (!apiKey && !local) {
     res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'GEMINI_API_KEY not configured' }));
+    res.end(JSON.stringify({ error: 'No LLM provider configured (set LOCAL_LLM_URL or GEMINI_API_KEY)' }));
     return;
   }
 
-  // Cost guard: reject over-rate callers before spending any Gemini tokens.
-  // 429 is handled with a friendly message on the client (js/chat.js).
+  // Cost & load guard: reject over-rate callers before hitting Mac Studio or Gemini.
+  // 429 is handled with a friendly message on the client (js/deck.js).
   const rl = await checkRateLimit(clientIp(req));
   if (!rl.ok) {
     res.writeHead(429, {
@@ -677,9 +1018,9 @@ export default async function handler(req, res) {
     return;
   }
 
-  // Hard daily spend ceiling across all visitors — graceful in-voice message,
-  // delivered as a normal SSE reply so the UI renders it like any answer.
-  if (await tokenCeilingReached()) {
+  // Hard daily Gemini spend ceiling — checked up front only when Gemini is the
+  // sole provider; when local Qwen is configured, we only check it if falling back.
+  if (!local && await tokenCeilingReached()) {
     writeSse(res, corsHeaders, "I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz");
     res.end();
     return;
@@ -735,31 +1076,123 @@ export default async function handler(req, res) {
   const lastUser = [...trimmed].reverse().find(m => m.role === 'user');
   const question = lastUser ? lastUser.content : '';
 
-  // Capture + classify the question in parallel with answering, so it adds no
-  // latency. Awaited before res.end() so the work completes before the
-  // serverless function is reclaimed.
+  // Capture + classify the question in parallel with answering (classify stays
+  // on Gemini so it doesn't contend with the main answer on local GPU).
   const logPromise = logInteraction(apiKey, question, kbOutline).catch(e => {
     console.warn('[chat] logInteraction failed:', e.message);
   });
 
-  let outcome;
-  try {
-    outcome = await answerWithTools(apiKey, systemPrompt, trimmed);
-  } catch (e) {
-    res.writeHead(502, { ...corsHeaders, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'upstream fetch failed', detail: e.message }));
-    return;
+  // SSE headers open lazily on the first visible token so any pre-token
+  // failure on local Qwen still falls back cleanly to Gemini.
+  let sseOpen = false;
+  const openStream = (providerName) => {
+    if (sseOpen) return;
+    sseOpen = true;
+    res.writeHead(200, {
+      ...corsHeaders,
+      ...(passCookie ? { 'Set-Cookie': passCookie } : {}),
+      'X-Chat-Provider': providerName,
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no'
+    });
+  };
+  const makeTokenWriter = (providerName) => (token) => {
+    openStream(providerName);
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: token } }] })}\n\n`);
+  };
+
+  let outcome = null;
+  let usedProvider = 'gemini';
+
+  if (local) {
+    const slot = await acquireLocalSlot(local.maxConcurrent);
+    if (slot.acquired) {
+      const localProvider = {
+        kind: 'local',
+        protocol: local.protocol,
+        model: local.model,
+        think: local.think,
+        keepAlive: local.keepAlive,
+        reasoningEffort: local.reasoningEffort,
+        maxTokens: local.think === false ? MAX_ANSWER_TOKENS : LOCAL_MAX_ANSWER_TOKENS,
+        deadline: Date.now() + local.timeoutMs,
+        recordTokens: false,
+        call: (payload, remainingMs) => callLocal(local, payload, remainingMs)
+      };
+      try {
+        outcome = await answerWithTools(localProvider, systemPrompt, trimmed, apiKey, makeTokenWriter('local'));
+        if (!outcome.errorStatus) {
+          usedProvider = 'local';
+        } else {
+          console.warn(`[chat] local LLM error (${outcome.errorStatus}): ${outcome.errorBody}`);
+        }
+      } catch (e) {
+        console.warn('[chat] local LLM unreachable:', e.message);
+        outcome = { errorStatus: 502, errorBody: e.message, streamed: sseOpen };
+      } finally {
+        await releaseLocalSlot(slot.slotKey);
+      }
+    } else {
+      console.warn('[chat] local LLM busy (max concurrency reached), falling back to Gemini');
+      outcome = { errorStatus: 503, errorBody: 'local LLM busy', streamed: false };
+    }
   }
 
-  if (outcome.errorStatus) {
+  // Fallback to Gemini (only if we haven't already started streaming bytes).
+  if (!sseOpen && (!outcome || outcome.errorStatus)) {
+    if (!apiKey) {
+      const status = outcome?.errorStatus || 502;
+      res.writeHead(status, { ...corsHeaders, 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'upstream error', status, detail: outcome?.errorBody || 'local LLM unavailable' }));
+      return;
+    }
+
+    if (local && await tokenCeilingReached()) {
+      writeSse(res, corsHeaders, "I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz",
+        passCookie ? { 'Set-Cookie': passCookie } : {});
+      res.end();
+      return;
+    }
+
+    const geminiProvider = {
+      kind: 'gemini',
+      model: MODEL,
+      reasoningEffort: '',
+      maxTokens: MAX_ANSWER_TOKENS,
+      deadline: null,
+      recordTokens: true,
+      call: (payload) => callGeminiWithRetry(apiKey, payload)
+    };
+    try {
+      outcome = await answerWithTools(geminiProvider, systemPrompt, trimmed, apiKey, makeTokenWriter('gemini'));
+      usedProvider = 'gemini';
+    } catch (e) {
+      if (!sseOpen) {
+        res.writeHead(502, { ...corsHeaders, 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'upstream fetch failed', detail: e.message }));
+        return;
+      }
+      outcome = { text: '', streamed: true };
+    }
+  }
+
+  if (!sseOpen && outcome?.errorStatus) {
     const errorTag = outcome.errorStatus === 429 ? 'rate_limited' : 'upstream error';
     res.writeHead(outcome.errorStatus || 502, { ...corsHeaders, 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: errorTag, status: outcome.errorStatus, detail: outcome.errorBody }));
     return;
   }
 
-  writeSse(res, corsHeaders, outcome.text || "Hmm, lost my train of thought. Ask me that again?",
-    passCookie ? { 'Set-Cookie': passCookie } : {});
+  if (sseOpen) {
+    res.write('data: [DONE]\n\n');
+  } else {
+    writeSse(res, corsHeaders, outcome?.text || "Hmm, lost my train of thought. Ask me that again?", {
+      ...(passCookie ? { 'Set-Cookie': passCookie } : {}),
+      'X-Chat-Provider': usedProvider
+    });
+  }
   try {
     await Promise.race([logPromise, new Promise(r => setTimeout(r, LOG_TIMEOUT_MS))]);
   } catch (_) { /* logging is best-effort */ }

@@ -423,7 +423,7 @@
     const hash = location.hash;
     if (window.toPaper(hash)) return;
     const [key, slug] = hash.slice(1).split('/');
-    const overlay = (key === 'work' && slug) || key === 'writing';
+    const overlay = (key === 'work' && slug) || key === 'writing' || key === 'resume';
     if (!overlay) {
       pushed = false;
       hide();
@@ -443,6 +443,10 @@
       paintCase(c);
       show($('#case'));
       look(0, true);
+    } else if (key === 'resume') {
+      const frame = $('#resume-frame');
+      if (frame && !frame.getAttribute('src')) frame.src = frame.dataset.src;
+      show($('#resume'));
     } else {
       paintPosts();
       show($('#writing'));
@@ -489,8 +493,18 @@
     return res;
   }
 
+  // Hide unfinished [label](url... markdown syntax while streaming text in.
+  function cleanPartial(shown, full) {
+    let out = shown.replace(/\[([^\]]+)\]\([^)]*$/, '$1');
+    const open = out.lastIndexOf('[');
+    if (open !== -1 && out.indexOf(']', open) === -1 && /^\[[^\]]+\]\(/.test(full.slice(open))) {
+      out = out.slice(0, open) + out.slice(open + 1);
+    }
+    return out;
+  }
+
   // Markdown links, bare URLs and site routes become links; all else stays text.
-  function rich(el, text) {
+  function rich(el, text, tail) {
     const re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/?#[^\s)]+)\)|(https?:\/\/[^\s)]+[^\s).,!?])/g;
     const out = [];
     let at = 0;
@@ -503,7 +517,7 @@
       out.push(a);
       at = m.index + m[0].length;
     }
-    el.replaceChildren(...out, src.slice(at));
+    el.replaceChildren(...out, src.slice(at), ...(tail ? [tail] : []));
   }
 
   const say = (cls, text) => {
@@ -526,11 +540,37 @@
     if (!q || send.disabled) return;
     send.disabled = true;
     $('#q').value = '';
+    log.querySelectorAll('.ai-caret').forEach((n) => n.remove());
     say('you', q);
     talk.push({ role: 'user', content: q });
     const line = say('me', '');
-    line.append(h('i', { className: 'cur' }));
+    line.append(h('span', { className: 'ai-think', role: 'status', textContent: 'Thinking' }));
+    const caret = h('span', { className: 'ai-caret is-streaming', 'aria-hidden': 'true' });
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let text = '';
+    let shown = 0;
+    let streamDone = false;
+    let timer = null;
+    let finishReveal;
+    const revealed = new Promise((r) => { finishReveal = r; });
+
+    const stepReveal = () => {
+      if (shown < text.length) {
+        const step = reduced ? text.length : Math.max(2, Math.ceil((text.length - shown) / 14));
+        shown = Math.min(text.length, shown + step);
+        const partial = !streamDone || shown < text.length;
+        rich(line, partial ? cleanPartial(text.slice(0, shown), text) : text, caret);
+        log.scrollTop = log.scrollHeight;
+      }
+      if (streamDone && shown >= text.length) {
+        clearInterval(timer);
+        timer = null;
+        rich(line, text, caret);
+        caret.classList.remove('is-streaming');
+        finishReveal();
+      }
+    };
+
     try {
       const res = await ask();
       if (!res.ok || !res.body) throw Object.assign(new Error('chat ' + res.status), { status: res.status });
@@ -545,15 +585,27 @@
           if (!l.startsWith('data:') || l.includes('[DONE]')) continue;
           try { text += JSON.parse(l.slice(5)).choices?.[0]?.delta?.content || ''; } catch { /* not ours */ }
         }
-        if (text) { rich(line, text); log.scrollTop = log.scrollHeight; }
+        if (text && !timer) {
+          stepReveal();
+          if (!streamDone || shown < text.length) timer = setInterval(stepReveal, 10);
+        }
         if (done) break;
       }
       if (!text) throw new Error('empty reply');
+      streamDone = true;
+      if (timer) await revealed;
+      else {
+        rich(line, text, caret);
+        caret.classList.remove('is-streaming');
+      }
       talk.push({ role: 'assistant', content: text });
     } catch (err) {
+      if (timer) { clearInterval(timer); timer = null; }
       console.error('[chat]', err);
-      if (text) talk.push({ role: 'assistant', content: text });
-      else {
+      if (text) {
+        rich(line, text);
+        talk.push({ role: 'assistant', content: text });
+      } else {
         talk.pop();
         rich(line, err.status === 429
           ? 'Too many questions at once. Give it a minute and try again.'
