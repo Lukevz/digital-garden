@@ -11,6 +11,9 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const wide = matchMedia('(min-width: 1240px)');
+  // Phones have no deck: the same sections, full-bleed, on a page that scrolls.
+  // The same query is in deck.css ("Phones").
+  const flat = matchMedia('(max-width: 759px), (max-width: 1239px) and (max-height: 500px)');
   const cards = $$('.card');
   const keys = cards.map((c) => c.dataset.card);
   const rail = $$('.rail button');
@@ -32,14 +35,19 @@
       const r = i - idx;
       c.dataset.pos = r < 0 ? 'past' : r > 2 ? 'rest' : r;
       // On the inside, not the card: a click on a waiting card must still land.
-      $('.card-in', c).inert = r !== 0;
+      $('.card-in', c).inert = !flat.matches && r !== 0;
     });
     rail.forEach((b, i) => (i === idx ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
   }
 
-  function goTo(i, keepHash) {
+  function goTo(i, keepHash, smooth) {
     i = Math.max(0, Math.min(cards.length - 1, i));
-    if (i !== idx) {
+    if (flat.matches) {
+      // Same section: an overlay just closed over it, so leave the scroll alone.
+      if (i !== idx) cards[i].scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' });
+      idx = i;
+      paint();
+    } else if (i !== idx) {
       // Coming back up, a card shows its end; going on, its beginning.
       const sc = $('.card-scroll', cards[i]);
       sc.scrollTop = i < idx && i !== 0 ? sc.scrollHeight : 0;
@@ -49,6 +57,22 @@
     if (!keepHash) history.replaceState(history.state, '', cardURL());
   }
   const cardURL = () => (idx ? '#' + keys[idx] : location.pathname + location.search);
+
+  // On a phone the scroll decides which section is current, and the URL follows.
+  const spy = new IntersectionObserver((seen) => {
+    if (!flat.matches || over) return;
+    const hit = seen.find((s) => s.isIntersecting);
+    if (!hit || /^#(work\/|writing|chat)/.test(location.hash)) return;
+    idx = cards.indexOf(hit.target);
+    paint();
+    history.replaceState(history.state, '', cardURL());
+  }, { rootMargin: '-45% 0px -54% 0px' });
+
+  flat.addEventListener('change', () => {
+    paint();
+    if (flat.matches) cards[idx].scrollIntoView({ behavior: 'instant' });
+    else scrollTo(0, 0);
+  });
 
   const canScroll = (dir) => {
     const s = $('.card-scroll', cards[idx]);
@@ -68,7 +92,7 @@
     return e.deltaY > 0 ? 1 : -1;
   }
   desk.addEventListener('wheel', (e) => {
-    if (e.ctrlKey || over) return;
+    if (flat.matches || e.ctrlKey || over) return;
     const inCard = e.target.closest('.card-scroll');
     if (inCard && canScroll(e.deltaY)) { lastT = performance.now(); lastAbs = Math.abs(e.deltaY); return; }
     const dir = push(e);
@@ -79,7 +103,7 @@
   // the finger went down, so reading to the bottom never overshoots.
   let touch = null;
   desk.addEventListener('touchstart', (e) => {
-    touch = e.touches.length === 1
+    touch = !flat.matches && e.touches.length === 1
       ? { x: e.touches[0].clientX, y: e.touches[0].clientY, down: !canScroll(1), up: !canScroll(-1) } : null;
   }, { passive: true });
   desk.addEventListener('touchend', (e) => {
@@ -97,7 +121,7 @@
       return goTo(to === 'next' ? idx + 1 : to === 'top' ? 0 : +to);
     }
     const c = e.target.closest('.card');
-    if (c && cards.indexOf(c) > idx) goTo(cards.indexOf(c));
+    if (c && !flat.matches && cards.indexOf(c) > idx) goTo(cards.indexOf(c));
   });
 
   document.addEventListener('keydown', (e) => {
@@ -113,6 +137,7 @@
       else if (over.id === 'case' && e.key === 'ArrowLeft') look(step - 1);
       return;
     }
+    if (flat.matches) return;
     if (e.key === ' ' && e.target.closest('button, a')) return;
     const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key];
     if (dir) {
@@ -148,6 +173,7 @@
     el.opener = from;
     over = el;
     desk.inert = true;
+    document.documentElement.classList.add('locked');
     el.focus({ preventScroll: true });
   }
 
@@ -156,6 +182,7 @@
     if (!el) return;
     over = null;
     desk.inert = false;
+    document.documentElement.classList.remove('locked');
     el.classList.remove('on');
     el.hideTimer = setTimeout(() => { el.hidden = true; }, 450);
     if (el.opener && el.opener.isConnected) el.opener.focus({ preventScroll: true });
@@ -270,7 +297,7 @@
     if (!overlay) {
       pushed = false;
       hide();
-      return goTo(Math.max(0, keys.indexOf(key)));
+      return goTo(Math.max(0, keys.indexOf(key)), false, !first);
     }
     pushed = !first;
     if (key === 'work') {
@@ -404,10 +431,18 @@
 
   if (!/Mac|iPhone|iPad/.test(navigator.platform)) $('.prompt kbd').textContent = 'Ctrl K';
   // A deep link opens on its card; it isn't dealt to from the top.
-  desk.style.display = 'none';
+  if (!flat.matches) desk.style.display = 'none';
   paint();
   route(true);
   desk.offsetWidth;
   desk.style.display = '';
+  cards.forEach((c) => spy.observe(c));
+  // The fonts reflow the sections above a deep link; land on it again, unless
+  // the reader has already moved.
+  const landed = scrollY;
+  const at = cards[idx];
+  if (flat.matches && idx) document.fonts.ready.then(() => {
+    if (Math.abs(scrollY - landed) < 120) at.scrollIntoView({ behavior: 'instant' });
+  });
   getWork().catch(() => {});
 })();

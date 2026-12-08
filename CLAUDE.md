@@ -18,7 +18,10 @@ means that file.
   `/paper.html` by `toPaper()`, inline in the head: the vault and the chat hand those out.
 - **1rem is 10px of the 1440 x 900 design**, and the root font-size scales with the window
   at 1240px and up (floor 8.6px, then cards scroll inside themselves). Below that the same
-  markup flows in one column. Desktop positions are all in the one `min-width: 1240px` block.
+  markup flows in one column, still in cards.
+- **Phones have no deck** (under 760px, or on their side): the sections are full-bleed, at
+  least a screen tall, on a page that scrolls, and the scroll sets the hash. The media query
+  is in both deck.css ("Phones") and deck.js (`flat`); change them together. Desktop positions are all in the one `min-width: 1240px` block.
 - `data-pos` on a card (`0 1 2 rest past`) is the whole animation; `paint()` sets it and
   deck.css does the rest. `inert` goes on `.card-in`, not `.card`, so a waiting card can
   still be clicked.
