@@ -18,6 +18,7 @@
   const cards = $$('.card');
   const keys = cards.map((c) => c.dataset.card);
   const rail = $$('.rail button');
+  const mNav = $$('.m-nav a');
   const desk = $('#desk');
   let idx = 0;
   let over = null;      // the open overlay element
@@ -40,6 +41,7 @@
       $('.card-in', c).inert = !flat.matches && r !== 0;
     });
     rail.forEach((b, i) => (i === idx ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    mNav.forEach((a, i) => (i === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
     if (flat.matches) tell(idx);
   }
 
@@ -69,7 +71,7 @@
 
   // On a phone the scroll decides which section is current, and the URL follows.
   const spy = new IntersectionObserver((seen) => {
-    if (!flat.matches || over || document.documentElement.classList.contains('chat-open')) return;
+    if (!flat.matches || over || document.documentElement.classList.contains('chat-open') || document.documentElement.classList.contains('menu-open')) return;
     const hit = seen.find((s) => s.isIntersecting);
     if (!hit || /^#(work\/|writing|chat)/.test(location.hash)) return;
     idx = cards.indexOf(hit.target);
@@ -79,6 +81,7 @@
 
   flat.addEventListener('change', () => {
     if (!flat.matches && typeof closeChat === 'function') closeChat(true);
+    if (!flat.matches && typeof closeMenu === 'function') closeMenu();
     clearTimeout(restT);
     target = idx;
     atRest();
@@ -830,6 +833,7 @@
   /* ---- Routes ---- */
 
   async function route(first) {
+    if (flat.matches && typeof closeMenu === 'function') closeMenu();
     const hash = location.hash;
     if (window.toPaper(hash)) return;
     const [key, slug] = hash.slice(1).split('/');
@@ -879,6 +883,51 @@
     }
   }
   addEventListener('hashchange', () => route());
+
+  /* ---- Mobile sticky header + hamburger menu ---- */
+  const burger = $('#m-burger');
+  const mMenu = $('#m-menu');
+  const mLogo = $('.m-logo');
+  let menuTimer = 0;
+  function openMenu() {
+    if (!mMenu || !flat.matches) return;
+    clearTimeout(menuTimer);
+    mMenu.hidden = false;
+    document.documentElement.classList.add('menu-open');
+    burger.setAttribute('aria-expanded', 'true');
+    burger.setAttribute('aria-label', 'Close menu');
+    requestAnimationFrame(() => mMenu.classList.add('on'));
+  }
+  function closeMenu() {
+    if (!mMenu || mMenu.hidden) return;
+    clearTimeout(menuTimer);
+    mMenu.classList.remove('on');
+    document.documentElement.classList.remove('menu-open');
+    burger.setAttribute('aria-expanded', 'false');
+    burger.setAttribute('aria-label', 'Open menu');
+    menuTimer = setTimeout(() => { mMenu.hidden = true; }, 220);
+  }
+  if (burger && mMenu) {
+    burger.addEventListener('click', () => (mMenu.hidden ? openMenu() : closeMenu()));
+    mLogo?.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeMenu();
+      goTo(0, false, true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    mMenu.addEventListener('click', (e) => {
+      const a = e.target.closest('a');
+      if (!a) return;
+      closeMenu();
+      if (a.dataset.go != null) {
+        e.preventDefault();
+        goTo(Number(a.dataset.go), false, true);
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !mMenu.hidden) { e.stopPropagation(); closeMenu(); }
+    });
+  }
 
   /* ---- Ask Luke: /api/chat, streamed (the transport is v2's js/chat.js) ---- */
 
