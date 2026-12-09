@@ -16,6 +16,7 @@
 import { kv } from '@vercel/kv';
 
 const Q_LOG_KEY = 'chat:questions';
+const MSG_LOG_KEY = 'chat:messages';
 const GAPS_KEY = 'chat:gaps';
 
 function parseMaybeJSON(v) {
@@ -111,6 +112,9 @@ export default async function handler(req, res) {
     const rawQs = (await kv.lrange(Q_LOG_KEY, 0, limit - 1)) || [];
     const questions = rawQs.map(parseMaybeJSON).filter(Boolean);
 
+    const rawMsgs = (await kv.lrange(MSG_LOG_KEY, 0, limit - 1)) || [];
+    const messages = rawMsgs.map(parseMaybeJSON).filter(Boolean);
+
     const rawGaps = (await kv.hgetall(GAPS_KEY)) || {};
     const gaps = Object.entries(rawGaps)
       .map(([k, v]) => {
@@ -124,6 +128,8 @@ export default async function handler(req, res) {
       generatedAt: new Date().toISOString(),
       totalGaps: gaps.length,
       gaps,
+      messageCount: messages.length,
+      messages,
       questionCount: questions.length,
       questions
     });

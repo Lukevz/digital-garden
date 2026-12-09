@@ -883,6 +883,7 @@
   const log = $('#log');
   const talk = [];
   let turnstile;
+  let offlineMode = false;
 
   function getToken() {
     turnstile ||= new Promise((ok, no) => {
@@ -907,7 +908,11 @@
   async function ask(turnstileToken) {
     const res = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: talk.slice(-12), ...(turnstileToken && { turnstileToken }) }),
+      body: JSON.stringify({
+        messages: talk.slice(-12),
+        ...(offlineMode && { mode: 'message' }),
+        ...(turnstileToken && { turnstileToken }),
+      }),
     });
     if (res.status === 403 && !turnstileToken) {
       const token = await getToken();
@@ -1142,6 +1147,8 @@
       case '/exit': out('There is no exit. Scroll ↓'); break;
       case '/clear':
         talk.length = 0;
+        offlineMode = false;
+        q$.placeholder = 'ask about my work, or /help';
         log.replaceChildren();
         botFace('idle');
         break;
@@ -1307,9 +1314,13 @@
         talk.push({ role: 'assistant', content: text });
       } else {
         talk.pop();
-        rich(body, err.status === 429
-          ? 'Too many questions at once. Give it a minute and try again.'
-          : 'The chat isn’t answering right now. Try again in a bit, or [message me on LinkedIn](https://www.linkedin.com/in/lukevz/).');
+        if (err.status === 429) {
+          rich(body, 'Too many questions at once. Give it a minute and try again.');
+        } else {
+          offlineMode = true;
+          q$.placeholder = 'leave a message for Luke...';
+          rich(body, 'My personal AI server is down right now, so I can’t reply live. You can leave a message for me here, or [reach out on LinkedIn](https://www.linkedin.com/in/lukevz/).');
+        }
         line.classList.replace('me', 'sys');
       }
     }

@@ -53,6 +53,8 @@ const TOKENS_KEY_PREFIX = 'chat:tokens:';
 // KV keys — see api/chat-insights.js for the read side.
 const Q_LOG_KEY = 'chat:questions'; // capped list of every visitor question
 const Q_LOG_MAX = 1000;
+const MSG_LOG_KEY = 'chat:messages'; // visitor messages left when personal AI server is offline
+const MSG_LOG_MAX = 500;
 const GAPS_KEY = 'chat:gaps';        // hash keyed by normalized topic → gap record
 const LOG_TIMEOUT_MS = 4000;
 
@@ -458,6 +460,19 @@ Respond with JSON only, no code fences:
     topic: String(parsed.topic || '').slice(0, 120),
     suggestion: String(parsed.suggestion || '').slice(0, 300)
   };
+}
+
+async function logOfflineMessage(message) {
+  if (!message) return false;
+  const entry = { msg: message.slice(0, 1000), ts: new Date().toISOString() };
+  try {
+    await kv.lpush(MSG_LOG_KEY, JSON.stringify(entry));
+    await kv.ltrim(MSG_LOG_KEY, 0, MSG_LOG_MAX - 1);
+    return true;
+  } catch (e) {
+    console.warn('[chat] offline message log skipped:', e.message);
+    return false;
+  }
 }
 
 // Best-effort: classify the question, append it to the capture log, and if it's a
@@ -1004,11 +1019,6 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.GEMINI_API_KEY || '';
   const local = getLocalConfig();
-  if (!apiKey && !local) {
-    res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'No LLM provider configured (set LOCAL_LLM_URL or GEMINI_API_KEY)' }));
-    return;
-  }
 
   // Cost & load guard: reject over-rate callers before hitting Mac Studio or Gemini.
   // 429 is handled with a friendly message on the client (js/deck.js).
@@ -1020,14 +1030,6 @@ export default async function handler(req, res) {
       'Retry-After': String(rl.retryAfter || 60)
     });
     res.end(JSON.stringify({ error: 'rate_limited', retryAfter: rl.retryAfter || 60 }));
-    return;
-  }
-
-  // Hard daily Gemini spend ceiling — checked up front only when Gemini is the
-  // sole provider; when local Qwen is configured, we only check it if falling back.
-  if (!local && await tokenCeilingReached()) {
-    writeSse(res, corsHeaders, "I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz");
-    res.end();
     return;
   }
 
@@ -1073,13 +1075,42 @@ export default async function handler(req, res) {
     .filter(m => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
     .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
 
+  const lastUser = [...trimmed].reverse().find(m => m.role === 'user');
+  const question = lastUser ? lastUser.content : '';
+
+  // Visitor left a message while the personal AI server was offline — store it
+  // in KV immediately without requiring an LLM provider.
+  if (body.mode === 'message') {
+    await logOfflineMessage(question);
+    writeSse(
+      res,
+      corsHeaders,
+      "Got it, saved your message for Luke. If you want a reply back, reach out on LinkedIn: linkedin.com/in/lukevz",
+      passCookie ? { 'Set-Cookie': passCookie } : {}
+    );
+    res.end();
+    return;
+  }
+
+  if (!apiKey && !local) {
+    await logInteraction(apiKey, question, '').catch(() => {});
+    res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'No LLM provider configured (set LOCAL_LLM_URL or GEMINI_API_KEY)' }));
+    return;
+  }
+
+  // Hard daily Gemini spend ceiling — checked up front only when Gemini is the
+  // sole provider; when local Qwen is configured, we only check it if falling back.
+  if (!local && await tokenCeilingReached()) {
+    writeSse(res, corsHeaders, "I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz");
+    res.end();
+    return;
+  }
+
   const core = loadCoreContext();
   const voiceExamples = loadVoiceExamples();
   const systemPrompt = buildSystemPrompt(core, voiceExamples);
   const kbOutline = loadNoteTitles();
-
-  const lastUser = [...trimmed].reverse().find(m => m.role === 'user');
-  const question = lastUser ? lastUser.content : '';
 
   // Capture + classify the question in parallel with answering (classify stays
   // on Gemini so it doesn't contend with the main answer on local GPU).
@@ -1127,7 +1158,13 @@ export default async function handler(req, res) {
       sendEvent({ choices: [{ delta: { content: text.slice(i, i + 120) } }] });
     }
   };
-  const fail = (status, body) => {
+  const flushLog = async () => {
+    try {
+      await Promise.race([logPromise, new Promise(r => setTimeout(r, LOG_TIMEOUT_MS))]);
+    } catch (_) { /* logging is best-effort */ }
+  };
+  const fail = async (status, body) => {
+    await flushLog();
     if (sseOpen) {
       sendEvent({ error: { status } });
       res.write('data: [DONE]\n\n');
@@ -1179,7 +1216,7 @@ export default async function handler(req, res) {
   if (!answering && (!outcome || outcome.errorStatus)) {
     if (!apiKey) {
       const status = outcome?.errorStatus || 502;
-      fail(status, { error: 'upstream error', status, detail: outcome?.errorBody || 'local LLM unavailable' });
+      await fail(status, { error: 'upstream error', status, detail: outcome?.errorBody || 'local LLM unavailable' });
       return;
     }
 
@@ -1204,7 +1241,7 @@ export default async function handler(req, res) {
       usedProvider = 'gemini';
     } catch (e) {
       if (!answering) {
-        fail(502, { error: 'upstream fetch failed', detail: e.message });
+        await fail(502, { error: 'upstream fetch failed', detail: e.message });
         return;
       }
       outcome = { text: '', streamed: true };
@@ -1213,14 +1250,12 @@ export default async function handler(req, res) {
 
   if (!answering && outcome?.errorStatus) {
     const errorTag = outcome.errorStatus === 429 ? 'rate_limited' : 'upstream error';
-    fail(outcome.errorStatus || 502, { error: errorTag, status: outcome.errorStatus, detail: outcome.errorBody });
+    await fail(outcome.errorStatus || 502, { error: errorTag, status: outcome.errorStatus, detail: outcome.errorBody });
     return;
   }
 
   if (!answering) sendText(outcome?.text || "Hmm, lost my train of thought. Ask me that again?", usedProvider);
   res.write('data: [DONE]\n\n');
-  try {
-    await Promise.race([logPromise, new Promise(r => setTimeout(r, LOG_TIMEOUT_MS))]);
-  } catch (_) { /* logging is best-effort */ }
+  await flushLog();
   res.end();
 }
