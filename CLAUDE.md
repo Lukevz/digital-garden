@@ -30,8 +30,15 @@ means that file.
   deck.css hold the cards; `PLACES` in the script has to match those rules.
 - `inert` goes on `.card-in`, not `.card`, so a waiting card can
   still be clicked.
-- ⚠️ The typed lines fill `backwards`, not `both`: held at the end, the last step rounds
-  down and the last letter goes missing ("300" for "300+").
+- **Selected work is expanding panels** (deck.css "Expanding panels", js/deck.js "The work
+  panels"): `.cases` holds up to FOUR `.case` links. On the desk they sit side by side, one
+  `data-open` (the first at load) and the rest folded to a number and a vertical `.case-tab`;
+  a mouse over one or focus opens it, and a TAP on a folded one opens it instead of following
+  the link (decided at `pointerdown`, because the tap's own focus opens it first). Under 1240px
+  they are plain cards in a column, all open. A fourth case widens the open one
+  (`:has(>.case:nth-child(4))`). It replaced three terminal tiles that typed themselves; five
+  other non-terminal lockups were prototyped and passed over (stat cards, editorial index,
+  bento, timeline). The case text in `index.html` is hand-kept beside `content/work.json`.
 - ⚠️ Arrows and box-drawing come from tiny `*-Glyphs.woff2` subsets. A new symbol needs a
   new subset, or it falls back to a system font.
 - **The light** (`js/light.js`, `#light`) is ONE WebGL canvas over the whole desk, cards

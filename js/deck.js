@@ -35,7 +35,6 @@
   function paint() {
     cards.forEach((c, i) => {
       const r = i - idx;
-      if (r === 0) c.classList.add('seen');   // starts anything that types itself
       c.dataset.pos = r < 0 ? 'past' : r > 2 ? 'rest' : r;
       // On the inside, not the card: a click on a waiting card must still land.
       $('.card-in', c).inert = !flat.matches && r !== 0;
@@ -1038,6 +1037,31 @@
     }
     send.disabled = false;
     log.scrollTop = log.scrollHeight;
+  });
+
+  /* ---- The work panels (deck.css, "Expanding panels") ----
+     On the desk one case is open and the rest are folded; a mouse over a panel, or focus,
+     opens it. A tap on a folded panel opens it instead of following the link (there's no
+     hover to do it first), so the second tap reads the case. Narrower, they're all open. */
+  const openCase = (c) => {
+    if (!c || c.hasAttribute('data-open')) return;
+    $$('.case').forEach((x) => x.toggleAttribute('data-open', x === c));
+  };
+  const cases = $('.cases');
+  cases.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') openCase(e.target.closest('.case')); });
+  cases.addEventListener('focusin', (e) => openCase(e.target.closest('.case')));
+  // Decided at pointerdown: the tap's own focus opens the panel before the click lands.
+  let tapped = null;
+  cases.addEventListener('pointerdown', (e) => {
+    const c = e.target.closest('.case');
+    tapped = e.pointerType !== 'mouse' && wide.matches && !flat.matches && c && !c.hasAttribute('data-open') ? c : null;
+  });
+  cases.addEventListener('click', (e) => {
+    const c = e.target.closest('.case');
+    if (!c || c !== tapped) return;
+    tapped = null;
+    e.preventDefault();
+    openCase(c);
   });
 
   /* ---- Start ---- */
