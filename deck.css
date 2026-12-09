@@ -593,7 +593,8 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   .ask .badge .tip{width:min(24rem,calc(100vw - 4.8rem))}
 
   html.chat-open,html.chat-open body{overflow:hidden;overscroll-behavior:none}
-  html.chat-open .card--hero{z-index:260;transform:none!important;translate:none!important;filter:none!important;will-change:auto!important}
+  html.chat-open .deck .card--hero[data-pos]{z-index:260;transform:none!important;translate:none!important;filter:none!important;will-change:auto!important}
+  html.chat-open .deck .card:not(.card--hero){visibility:hidden;pointer-events:none}
   html.chat-open .ask{position:fixed;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100dvh);z-index:260;margin:0;border:0;border-radius:0;background:var(--ground);box-shadow:none;animation:none!important}
   html.chat-open .ask>.rim{display:none}
   html.chat-open .ask .bar{height:auto;min-height:4.2rem;padding:calc(.8rem + env(safe-area-inset-top)) 1.4rem .8rem}
@@ -604,7 +605,7 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   html.chat-open .ask-head .bolt{width:4.4rem;height:2.75rem}
   html.chat-open .ask-head .sys{display:none}
   html.chat-open .log{padding:1.2rem 1.6rem 1rem}
-  html.chat-open .ask form{padding:0 1.2rem calc(env(safe-area-inset-bottom) * var(--kb-closed,1)) 1.6rem}
+  html.chat-open .ask form{padding:0 1.2rem calc(max(.6rem,env(safe-area-inset-bottom)) * var(--kb-closed,1)) 1.6rem}
   html.chat-open .slash{max-height:calc(var(--vv-h,100dvh) - 14rem)}
 }
 @media (max-width:759px){
