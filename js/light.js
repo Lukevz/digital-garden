@@ -60,7 +60,8 @@
       float lit = max(abs(dot(n, vec2(cos(a), sin(a)))), 0.);
       c += pow(t, 5.) * (.025 + .16 * lit * lit) * vec3(.93, .95, 1.);
     } else c = light(px / R.y);
-    gl_FragColor = vec4(c, 1.);   // no dither: asked for a clean gradient
+    // A fine grain over the light (kept on purpose; it also hides banding in the dark ramps).
+    gl_FragColor = vec4(c + (hash(gl_FragCoord.xy) - .5) / 160., 1.);
   }`;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const pr = gl.createProgram();
