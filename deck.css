@@ -114,16 +114,16 @@ h2{font:600 3.2rem/1.18 var(--display);letter-spacing:-.015em;color:var(--hi);te
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:2rem 2.8rem;font:700 1rem/1.5 var(--label);letter-spacing:.18em}
 .btn{display:inline-flex;align-items:center;padding:1.3rem 2.2rem;background:var(--hi);color:#09090b;border-radius:var(--edge-r);font:600 1.25rem/1.2 var(--text);letter-spacing:.06em;--trim-r:1.25rem;--trim-c:#fff;--trim-s:1.2rem}
 .btn:hover{background:#fff}
-:where(.btn,.ask form button,.over-act,.case-ext,.quotes-ctrl button,.quote-tabs button){--trim-r:.9rem;--trim-c:rgba(156,199,184,.72);--trim-s:.9rem;position:relative;transition:background .2s,border-color .2s,color .2s,border-radius .42s cubic-bezier(.16,1,.3,1)}
-:where(.btn,.ask form button,.over-act,.case-ext,.quotes-ctrl button,.quote-tabs button)::before{content:'';position:absolute;inset:-.7rem;pointer-events:none;opacity:0;background-repeat:no-repeat;background-size:var(--trim-s) var(--trim-s);background-image:radial-gradient(circle at 100% 100%,transparent 68%,var(--trim-c) 71%),radial-gradient(circle at 0 100%,transparent 68%,var(--trim-c) 71%),radial-gradient(circle at 100% 0,transparent 68%,var(--trim-c) 71%),radial-gradient(circle at 0 0,transparent 68%,var(--trim-c) 71%);background-position:left .7rem top .7rem,right .7rem top .7rem,left .7rem bottom .7rem,right .7rem bottom .7rem}
+:where(.btn,.case:not(.case--soon) .more,.ask form button,.over-act,.case-ext,.quotes-ctrl button,.quote-tabs button){--trim-r:.9rem;--trim-c:rgba(156,199,184,.72);--trim-s:.9rem;position:relative;transition:background .2s,border-color .2s,color .2s,border-radius .42s cubic-bezier(.16,1,.3,1)}
+:where(.btn,.case:not(.case--soon) .more,.ask form button,.over-act,.case-ext,.quotes-ctrl button,.quote-tabs button)::before{content:'';position:absolute;inset:-.7rem;pointer-events:none;opacity:0;background-repeat:no-repeat;background-size:var(--trim-s) var(--trim-s);background-image:radial-gradient(circle at 100% 100%,transparent 68%,var(--trim-c) 71%),radial-gradient(circle at 0 100%,transparent 68%,var(--trim-c) 71%),radial-gradient(circle at 100% 0,transparent 68%,var(--trim-c) 71%),radial-gradient(circle at 0 0,transparent 68%,var(--trim-c) 71%);background-position:left .7rem top .7rem,right .7rem top .7rem,left .7rem bottom .7rem,right .7rem bottom .7rem}
 @keyframes corner-trim{
   0%{opacity:.95;background-position:left .7rem top .7rem,right .7rem top .7rem,left .7rem bottom .7rem,right .7rem bottom .7rem}
   40%{opacity:.78}
   100%{opacity:0;background-position:left .05rem top .05rem,right .05rem top .05rem,left .05rem bottom .05rem,right .05rem bottom .05rem}
 }
 @media (hover:hover){
-  :is(.btn,.ask form button,.over-act,.case-ext,.quotes-ctrl button,.quote-tabs button):not(:disabled):hover{border-radius:var(--trim-r)}
-  :is(.btn,.ask form button,.over-act,.case-ext,.quotes-ctrl button,.quote-tabs button):not(:disabled):hover::before{animation:corner-trim .48s cubic-bezier(.16,1,.3,1) forwards}
+  :is(.btn,.ask form button,.over-act,.case-ext,.quotes-ctrl button,.quote-tabs button):not(:disabled):hover,.case:not(.case--soon):hover .more{border-radius:var(--trim-r)}
+  :is(.btn,.ask form button,.over-act,.case-ext,.quotes-ctrl button,.quote-tabs button):not(:disabled):hover::before,.case:not(.case--soon):hover .more::before{animation:corner-trim .48s cubic-bezier(.16,1,.3,1) forwards}
 }
 .ul{padding-bottom:.5rem;border-bottom:1px solid rgba(255,255,255,.3);transition:border-color .2s}
 .ul:hover{border-color:#fff}
@@ -286,11 +286,10 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 .case-metric b{font:500 4.8rem/1.05 var(--display);letter-spacing:-.02em}
 .case-metric small{font:400 1.15rem/1.3 var(--code);color:var(--dim)}
 .case strong{display:block;font:600 2.4rem/1.2 var(--display);color:var(--hi)}
-.case-text{display:block;max-width:56rem;font-size:1.5rem;line-height:1.55;color:var(--soft)}
-.more{font:700 1rem/1.5 var(--label);letter-spacing:.16em;transition:color .2s}
-.case:hover .more,.case:focus-visible .more{color:var(--sage)}
+.case:not(.case--soon) .more{display:inline-flex;align-items:center;align-self:flex-start;margin-top:.4rem;padding:1.3rem 2.2rem;background:var(--hi);color:#09090b;border-radius:var(--edge-r);font:600 1.25rem/1.2 var(--text);letter-spacing:.06em;--trim-r:1.25rem;--trim-c:#fff;--trim-s:1.2rem}
+.case:not(.case--soon):hover .more,.case:not(.case--soon):focus-visible .more{background:#fff}
 .case--soon{cursor:default}
-.case--soon .more,.case--soon:hover .more,.case--soon:focus-visible .more{color:var(--faint)}
+.case--soon .more,.case--soon:hover .more,.case--soon:focus-visible .more{font:700 1rem/1.5 var(--label);letter-spacing:.16em;color:var(--faint)}
 
 /* ---- 05 How I operate: editorial markdown directly on the card ---- */
 .md{max-width:78rem;font:400 1.4rem/1.72 var(--code);color:var(--soft)}
