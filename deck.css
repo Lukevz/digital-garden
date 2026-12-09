@@ -194,8 +194,15 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 @keyframes bolt-fade{50%{opacity:.15}}
 @keyframes bolt-hop{40%{translate:0 -.5rem}}
 @keyframes bolt-jit{0%{translate:-.1rem 0}100%{translate:.1rem 0}}
-.ask form{flex:none;display:flex;align-items:center;gap:1.2rem;padding:0 1.2rem 0 2.2rem;border-top:1px solid rgba(255,255,255,.1);transition:border-color .2s}
+.ask form{position:relative;flex:none;display:flex;align-items:center;gap:1.2rem;padding:0 1.2rem 0 2.2rem;border-top:1px solid rgba(255,255,255,.1);transition:border-color .2s}
 .ask form:focus-within{border-color:var(--sage)}
+/* The slash popup (js/deck.js, "The slash popup"): the commands, over the bottom of the log. */
+.slash{position:absolute;z-index:4;left:0;right:0;bottom:calc(100% + 1px);max-height:min(30rem,60vh);overflow-y:auto;padding:.6rem 0;
+  background:rgba(13,13,15,.97);border-top:1px solid var(--line);box-shadow:0 -1.6rem 3.2rem rgba(0,0,0,.45);font:400 1.35rem/2.1rem var(--code);scrollbar-width:thin}
+.slash li{display:grid;grid-template-columns:12ch 1fr;gap:1.6rem;padding:.4rem 2.2rem;color:var(--dim);cursor:pointer}
+.slash b{font-weight:700;color:var(--ink)}
+.slash li[aria-selected="true"],.slash li:hover{background:rgba(255,255,255,.06);color:var(--soft)}
+.slash li[aria-selected="true"] b{color:var(--sage)}
 .ask label{font-weight:700;color:var(--sage)}
 .ask input{flex:1;min-width:0;height:5.2rem;border:0;outline:0;background:none;color:var(--hi);font:400 max(16px,1.4rem) var(--code);caret-color:var(--sage)}
 .ask input::placeholder{color:var(--dim)}

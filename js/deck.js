@@ -766,22 +766,25 @@
     return el;
   };
 
+  // The commands, in /help's order; the popup over the box lists the same ones.
+  const COMMANDS = [
+    ['/whoami', 'who is on the other end'],
+    ...Object.entries(GO).map(([c, [what]]) => [c, what]),
+    ['/reading', 'the last book I finished'],
+    ['/lights', 'new light (or /lights off, /lights on)'],
+    ['/clear', 'clear the screen'],
+  ];
+  const EXTRAS = [['/bolt', 'meet Bolt Jr'], ['/bolt pet', 'be nice to Bolt Jr'], ['/coffee', 'brew a cup'], ['/sudo hire luke', 'the shortcut'], ['/exit', 'leave']];
+  const promptRows = () => Object.entries(PROMPTS).map(([c, [what]]) => [c, what]);
+
   function help(all) {
     out(['Commands:', 'o-dim']);
-    row('/whoami', 'who is on the other end');
-    Object.entries(GO).forEach(([c, [what]]) => row(c, what));
-    row('/reading', 'the last book I finished');
-    row('/lights', 'new light (or /lights off, /lights on)');
-    row('/clear', 'clear the screen');
+    COMMANDS.forEach(([c, what]) => row(c, what));
     out(['Prompts:', 'o-dim']);
-    Object.entries(PROMPTS).forEach(([c, [what]]) => row(c, what));
+    promptRows().forEach(([c, what]) => row(c, what));
     if (all) {
       out(['Also:', 'o-dim']);
-      row('/bolt', 'meet Bolt Jr');
-      row('/bolt pet', 'be nice to Bolt Jr');
-      row('/coffee', 'brew a cup');
-      row('/sudo hire luke', 'the shortcut');
-      row('/exit', 'leave');
+      EXTRAS.forEach(([c, what]) => row(c, what));
     } else out(['/help --all for the rest.', 'o-dim']);
   }
 
@@ -877,10 +880,69 @@
     return true;
   }
 
+  /* ---- The slash popup ----
+     Typing "/" opens a list of the commands over the box (#slash, a listbox; the input is
+     its combobox), filtered as you type. Up and down pick, Enter runs, Tab completes,
+     Escape closes it (and only it: the deck's own Escape would blur the box). It closes
+     once there is a space, since what follows is an argument. The easter eggs stay out of
+     it: those are for /help --all to give away. */
+  const q$ = $('#q');
+  const slash = $('#slash');
+  const MENU = [['/help', 'list everything'], ...COMMANDS, ...promptRows()];
+  let picks = [], pick = 0;
+  function paintSlash() {
+    const v = q$.value.toLowerCase();
+    picks = v.startsWith('/') && !/\s/.test(v) ? MENU.filter(([c]) => c.startsWith(v)) : [];
+    const open = picks.length > 0;
+    slash.hidden = !open;
+    q$.setAttribute('aria-expanded', open);
+    if (!open) return q$.removeAttribute('aria-activedescendant');
+    pick = Math.min(pick, picks.length - 1);
+    slash.replaceChildren(...picks.map(([c, what], i) => {
+      const li = h('li', { id: 'slash-' + i, role: 'option' }, h('b', { textContent: c }), h('span', { textContent: what }));
+      li.setAttribute('aria-selected', i === pick);
+      li.dataset.cmd = c;
+      return li;
+    }));
+    q$.setAttribute('aria-activedescendant', 'slash-' + pick);
+    slash.children[pick].scrollIntoView({ block: 'nearest' });
+  }
+  const closeSlash = () => { picks = []; slash.hidden = true; q$.setAttribute('aria-expanded', false); q$.removeAttribute('aria-activedescendant'); };
+  // Enter runs the pick; Tab only writes it into the box (with a space, for /lights off).
+  function choose(c, go) {
+    q$.value = go ? c : c + ' ';
+    closeSlash();
+    if (go) $('#ask').requestSubmit();
+  }
+  q$.addEventListener('input', () => { pick = 0; paintSlash(); });
+  q$.addEventListener('blur', () => setTimeout(closeSlash, 120));
+  q$.addEventListener('keydown', (e) => {
+    if (slash.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      pick = (pick + (e.key === 'ArrowDown' ? 1 : -1) + picks.length) % picks.length;
+      paintSlash();
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      choose(picks[pick][0], e.key === 'Enter');
+    } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeSlash();
+    }
+  });
+  // mousedown, not click: the box must keep the focus, or blur closes the list first.
+  slash.addEventListener('mousedown', (e) => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    e.preventDefault();
+    choose(li.dataset.cmd, true);
+  });
+
   $('#ask').addEventListener('submit', async (e) => {
     e.preventDefault();
     const typed = $('#q').value.trim();
     const send = $('#ask button');
+    closeSlash();
     if (!typed || send.disabled) return;
     send.disabled = true;
     $('#q').value = '';

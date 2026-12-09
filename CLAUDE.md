@@ -54,7 +54,8 @@ means that file.
   questions sent like typed ones. `/help` lists the everyday ones, `/help --all` the easter eggs
   (`/bolt`, `/coffee`, `/sudo hire luke`, `/exit`; `rm -rf` is caught too). `/lights` drives
   `window.deckLight` in js/light.js. The three starting suggestions are plain prompts (`.try`), NOT
-  commands; `/help` rows are `.cmd`. Output lines are `.o-line` (`.out` is the outcome card).
+  commands; `/help` rows are `.cmd`. Typing `/` opens `#slash`, a filtered popup of the same
+  `COMMANDS` + prompts over the box (arrows, Enter runs, Tab completes, Escape closes only it). Output lines are `.o-line` (`.out` is the outcome card).
   ⚠️ The log's JetBrains Mono subset has ↑↓→↗ and ─│└├ but no ♥ › …
 - **Bolt Jr** is the chat's mascot (js/deck.js and deck.css, "Bolt Jr"): a 16 × 10 pixel robot
   head drawn as SVG rects (no font, so no glyph subset), ONE element that moves into the

@@ -56,7 +56,7 @@
               <p class="try"><button type="button" data-ask>What is Puffin?</button></p>
               <p class="o-line"><span class="o-dim">Or type /help for commands.</span></p>
             </div>
-            <form id="ask"><label for="q">&gt;</label><input id="q" autocomplete="off" maxlength="1000" placeholder="ask about my work, or /help" aria-label="Your question"><kbd>⌘K</kbd><button>SEND</button></form>
+            <form id="ask"><ul class="slash" id="slash" role="listbox" aria-label="Commands" hidden></ul><label for="q">&gt;</label><input id="q" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="slash" aria-expanded="false" maxlength="1000" placeholder="ask about my work, or /help" aria-label="Your question"><kbd>⌘K</kbd><button>SEND</button></form>
           </div>
         </div></div>
         <footer class="card-foot"><span>01 / HERO</span><button class="hint" data-go="next">SCROLL <span class="bob">↓</span></button></footer>
