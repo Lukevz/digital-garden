@@ -80,7 +80,7 @@
   }, { rootMargin: '-45% 0px -54% 0px' });
 
   flat.addEventListener('change', () => {
-    if (!flat.matches && typeof closeChat === 'function') closeChat(true);
+    if (!flat.matches && typeof closeChat === 'function') closeChat();
     if (!flat.matches && typeof closeMenu === 'function') closeMenu();
     clearTimeout(restT);
     target = idx;
@@ -847,10 +847,10 @@
         if (flat.matches && typeof openChat === 'function') openChat();
         return $('#q').focus({ preventScroll: true });
       }
-      if (flat.matches && typeof closeChat === 'function') closeChat(true);
+      if (flat.matches && typeof closeChat === 'function') closeChat();
       return goTo(Math.max(0, keys.indexOf(key)), false, !first);
     }
-    if (flat.matches && typeof closeChat === 'function') closeChat(true);
+    if (flat.matches && typeof closeChat === 'function') closeChat();
     if (over) subNav = true;
     else pushed = !first;
     if (key === 'work') {
@@ -937,11 +937,10 @@
   let turnstile;
   let offlineMode = false;
 
-  /* ---- Mobile chat sheet: lock background scroll and pin .ask to visualViewport
-     so iOS Safari never jumps the page when the keyboard animates in/out. ---- */
+  /* ---- Mobile chat sheet: pin .ask to visualViewport when expanded without
+     setting body to position:fixed (which clips and breaks input focus on iOS). ---- */
   const askToggle = $('#ask-toggle');
   const rootEl = document.documentElement;
-  let chatSavedY = 0;
   function syncChatViewport() {
     if (!rootEl.classList.contains('chat-open')) return;
     const vv = window.visualViewport;
@@ -951,13 +950,10 @@
     rootEl.style.setProperty('--vv-h', `${Math.round(h)}px`);
     rootEl.style.setProperty('--vv-top', `${Math.round(top)}px`);
     rootEl.style.setProperty('--kb-closed', kbOpen ? '0' : '1');
-    if (window.scrollY !== 0) window.scrollTo(0, 0);
     log.scrollTop = log.scrollHeight;
   }
   function openChat() {
     if (!flat.matches || rootEl.classList.contains('chat-open')) return;
-    chatSavedY = window.scrollY;
-    document.body.style.top = `${-chatSavedY}px`;
     rootEl.classList.add('chat-open');
     if (askToggle) {
       askToggle.textContent = 'DONE';
@@ -967,21 +963,18 @@
     syncChatViewport();
     requestAnimationFrame(syncChatViewport);
   }
-  function closeChat(skipScrollRestore) {
+  function closeChat() {
     if (!rootEl.classList.contains('chat-open')) return;
-    const y = chatSavedY;
     rootEl.classList.remove('chat-open');
     rootEl.style.removeProperty('--vv-h');
     rootEl.style.removeProperty('--vv-top');
     rootEl.style.removeProperty('--kb-closed');
-    document.body.style.top = '';
     if (askToggle) {
       askToggle.textContent = 'EXPAND';
       askToggle.setAttribute('aria-expanded', 'false');
       askToggle.setAttribute('aria-label', 'Expand chat');
     }
     $('#q').blur();
-    if (!skipScrollRestore) window.scrollTo(0, y);
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncChatViewport);
@@ -1115,7 +1108,6 @@
   log.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ask], [data-run]');
     if (!b) return;
-    if (flat.matches) openChat();
     $('#q').value = b.dataset.run || b.textContent;
     $('#ask').requestSubmit();
   });
@@ -1301,9 +1293,12 @@
     closeSlash();
     if (go) $('#ask').requestSubmit();
   }
-  q$.addEventListener('focus', () => { if (flat.matches) openChat(); });
+  q$.addEventListener('focus', () => { if (flat.matches) rootEl.classList.add('chat-focused'); });
   q$.addEventListener('input', () => { pick = 0; paintSlash(); });
-  q$.addEventListener('blur', () => setTimeout(closeSlash, 120));
+  q$.addEventListener('blur', () => {
+    rootEl.classList.remove('chat-focused');
+    setTimeout(closeSlash, 120);
+  });
   q$.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && slash.hidden && rootEl.classList.contains('chat-open')) {
       e.stopPropagation();

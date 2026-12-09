@@ -582,26 +582,20 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
   .m-links a:hover{color:var(--hi);border-color:rgba(156,199,184,.45);background:rgba(255,255,255,.07)}
 
   html.menu-open,html.menu-open body{overflow:hidden}
-  html.menu-open .dock,html.chat-open .m-head,html.chat-open .m-menu{display:none}
+  html.menu-open .dock,html.chat-focused .dock,html.chat-open .dock,html.chat-open .m-head,html.chat-open .m-menu{display:none}
 
-  /* Mobile chat: compact resting card on hero, expanding into a visualViewport-locked
-     sheet when typing or reading so iOS Safari never jumps the page. */
-  .ask{height:38rem;margin-top:3.2rem}
-  .ask-head{gap:1.4rem;padding:1.4rem 1.6rem 1.2rem}
-  .ask-head .bolt{width:5.6rem;height:3.5rem}
-  .log{padding:1.4rem 1.6rem 1rem}
-  .ask form{gap:.8rem;padding:0 1rem 0 1.6rem}
+  /* Keep the default mobile chat card at its full 46rem height; add an EXPAND toggle in .bar. */
+  .ask .bar>span{position:static;margin-left:.4rem;margin-right:auto}
   .ask-toggle{display:inline-flex;align-items:center}
-  .ask .badge{margin-left:auto}
+  .ask .badge{margin-left:0}
   .ask .badge .tip{width:min(24rem,calc(100vw - 4.8rem))}
 
-  html.chat-open,html.chat-open body{overflow:hidden;height:100%}
-  html.chat-open body{position:fixed;left:0;right:0;width:100%}
-  html.chat-open .dock{display:none}
-  html.chat-open .card--hero{transform:none!important;translate:none!important;filter:none!important;will-change:auto!important}
-  html.chat-open .ask{position:fixed;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100dvh);z-index:260;margin:0;border:0;border-radius:0;background:var(--ground);animation:none!important}
+  html.chat-open,html.chat-open body{overflow:hidden;overscroll-behavior:none}
+  html.chat-open .card--hero{z-index:260;transform:none!important;translate:none!important;filter:none!important;will-change:auto!important}
+  html.chat-open .ask{position:fixed;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100dvh);z-index:260;margin:0;border:0;border-radius:0;background:var(--ground);box-shadow:none;animation:none!important}
   html.chat-open .ask>.rim{display:none}
-  html.chat-open .ask .bar{height:4.2rem;padding:0 1.4rem;padding-top:env(safe-area-inset-top)}
+  html.chat-open .ask .bar{height:auto;min-height:4.2rem;padding:calc(.8rem + env(safe-area-inset-top)) 1.4rem .8rem}
+  html.chat-open .ask .bar>span{position:absolute;inset:0;top:env(safe-area-inset-top);margin:0}
   html.chat-open .ask .badge{display:none}
   html.chat-open .ask-toggle{margin-left:auto;padding:.55rem 1rem;border-color:rgba(156,199,184,.4);color:var(--sage);background:rgba(156,199,184,.08)}
   html.chat-open .ask-head{padding:1rem 1.6rem;gap:1.2rem}
