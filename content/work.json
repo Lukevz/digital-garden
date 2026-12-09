@@ -1,9 +1,9 @@
 {
   "axon-labs": {
     "tag": "CASE 01",
-    "crumb": "PROTOTYPING IN CODE",
+    "crumb": "AXON LABS",
     "eyebrow": "INSTINCT SCIENCE / AXON LABS",
-    "headline": "Prototyping in code: how four designers kept up with 75 engineers",
+    "headline": "How four designers kept up with 75 engineers",
     "rows": [
       [
         "ROLE",
@@ -39,8 +39,8 @@
   },
   "pwc-design-system": {
     "tag": "CASE 02",
-    "crumb": "PWC DESIGN SYSTEM",
-    "eyebrow": "PWC / GLOBAL DESIGN SYSTEM",
+    "crumb": "APPKIT · PWC",
+    "eyebrow": "PWC / APPKIT",
     "headline": "Designing a system that scaled beyond its tools",
     "rows": [
       [
@@ -76,10 +76,10 @@
     "hind": "The Marketplace is the call I’d change. I wrapped it in too much review and recreated the bottleneck. Next time: anyone contributes, and verification is earned through adoption."
   },
   "puffin": {
-    "tag": "CASE 03",
-    "crumb": "PUFFIN",
-    "eyebrow": "PRODUCT / 2026",
-    "headline": "Shipping a live iOS app with a multi-agent AI pipeline",
+    "tag": "CASE 04",
+    "crumb": "PUFFIN’",
+    "eyebrow": "PUFFIN’ / 2026",
+    "headline": "Shipping a live App Store product in 2–4 hours a week",
     "rows": [
       [
         "ROLE",
