@@ -14,6 +14,7 @@ import { readdirSync, readFileSync, existsSync, statSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { createHmac, timingSafeEqual } from 'crypto';
+import { isIP } from 'net';
 import { kv } from '@vercel/kv';
 import { searchNotes, countNotes, loadIndex } from './_lib/retrieve.js';
 
@@ -664,10 +665,24 @@ function clientIp(req) {
 // would let a script step round every limit and would bounce a real visitor's
 // pass every time their phone picked a new one.
 function ipBucket(ip) {
-  if (!ip) return '';
-  if (ip.startsWith('::ffff:')) return ip.slice(7); // IPv4 written as IPv6
-  if (!ip.includes(':')) return ip;
-  return ip.toLowerCase().split(':').slice(0, 4).join(':');
+  let addr = String(ip || '').trim().toLowerCase().split('%')[0];
+  if (isIP(addr) !== 6) return addr;
+  // The same address has many spellings ("::" can stand for any run of zeros),
+  // so it is written out as eight numbers BEFORE the prefix is taken. Cut from
+  // the text, "2001:db8::a:b:c:d" keeps a piece of the host in its "prefix".
+  const quad = /^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(addr);
+  if (quad) {
+    addr = quad[1] + ((+quad[2] << 8) | +quad[3]).toString(16) + ':' + ((+quad[4] << 8) | +quad[5]).toString(16);
+  }
+  const [head, tail] = addr.split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
+  const g = [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t].map(x => parseInt(x, 16) || 0);
+  // IPv4 written as IPv6 (::ffff:1.2.3.4) is that IPv4 address.
+  if (g.slice(0, 5).every(x => x === 0) && g[5] === 0xffff) {
+    return `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`;
+  }
+  return g.slice(0, 4).map(x => x.toString(16)).join(':');
 }
 
 // In-process windows: what the rate limit falls back to when KV is unreachable.
