@@ -54,7 +54,7 @@ LinkedIn (linkedin.com/in/lukevz) or X (@lukevz) — either works. If it's somet
 
 ## Q — What's this site built with?
 
-Vanilla HTML/CSS/JS. No framework. The black hole / particle background is canvas. The chat you're using now is powered by a free-tier LLM with a hand-written knowledge base of stuff about me — if it gets something wrong, DM me and I'll fix the source.
+Vanilla HTML/CSS/JS. No framework. The homepage is a dark card deck with a WebGL drifting light layer, and Ask Luke runs on Qwen4 (`qwen4:35b-a3b-nvfp4`) hosted on my M5 Max Mac Studio through a Cloudflare Tunnel, grounded in my own markdown notes. If it gets something wrong, DM me and I'll fix the source.
 
 ## Q — What do you think about AI in design?
 

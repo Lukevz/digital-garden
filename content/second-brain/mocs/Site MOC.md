@@ -54,6 +54,6 @@ Three published interactive case studies live under /#work (with a fourth, Axon 
 - /#appstack is the Mac and iOS software I reach for daily, see [[My daily Mac app stack is built for focus and voice capture]].
 - /#resources is my curated shelf of UX laws and mental models, see [[UX laws and mental models I keep on hand]].
 - /#places is a map of spots I recommend, mostly Atlanta, see [[Atlanta coffee shops I recommend]].
-- /#chat is this conversation. If I get something wrong here, DM me and I'll fix the source note, see [[LinkedIn DM is the best way to reach me]].
+- /#chat is this conversation, powered by [[Ask Luke runs on a local Qwen model on my M5 Max Mac Studio|a local Qwen4 model on my M5 Max Mac Studio via Cloudflare]]. If I get something wrong here, DM me and I'll fix the source note, see [[LinkedIn DM is the best way to reach me]].
 
 Hubs this feeds: [[PKM MOC]], [[Career MOC]], [[Life MOC]], [[Photography MOC]].

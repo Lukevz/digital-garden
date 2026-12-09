@@ -106,5 +106,11 @@
     "id": "college-degree",
     "prompt": "Where did you go to college and what was your major?",
     "mustMatchAll": ["Kennesaw State", "Business"]
+  },
+  {
+    "id": "local-ai-server",
+    "prompt": "How did you build the local AI server powering this chat?",
+    "mustMatchAll": ["Mac Studio|M5 Max", "Qwen", "Cloudflare"],
+    "mustNotMatch": ["powered by Claude", "uses Claude", "Anthropic", "free-tier LLM"]
   }
 ]
