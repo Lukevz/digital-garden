@@ -34,7 +34,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(__dirname, '..');
 const vaultDir = join(rootDir, 'content', 'second-brain');
 const workJsonPath = join(rootDir, 'content', 'work.json');
+const careerJsonPath = join(rootDir, 'content', 'career.json');
 const heyWorldPath = join(rootDir, 'content', 'hey-world.json');
+const moreDir = join(rootDir, 'content', 'more');
+const writingDir = join(rootDir, 'content', 'writing');
+const videosDir = join(rootDir, 'content', 'videos');
+const indexHtmlPath = join(rootDir, 'index.html');
 const outPath = join(rootDir, 'src', 'data', 'brain-index.json');
 
 const EMBED_MODEL = 'gemini-embedding-001';
@@ -185,70 +190,310 @@ function buildChunks(notes) {
   return chunks;
 }
 
-// Also index live portfolio data (content/work.json case studies +
-// content/hey-world.json writing list) so chat answers stay aligned with the
-// homepage and always carry the exact /#work/<slug> routes.
+// Same slug function js/paper.js uses for /#writing/<slug> and /#videos/<slug>.
+function filenameToSlug(name) {
+  return name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+}
+
+function decodeHtmlEntities(str = '') {
+  return str
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&rsquo;|&lsquo;/g, "'")
+    .replace(/&ldquo;|&rdquo;/g, '"')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&mdash;/g, ', ')
+    .replace(/&ndash;/g, '-')
+    .replace(/&rarr;/g, '->')
+    .replace(/&middot;/g, '·')
+    .replace(/&copy;/g, '(c)')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(parseInt(n, 10)))
+    .replace(/&amp;/g, '&');
+}
+
+function makeSiteChunk({ id, file, title, heading = null, tags = [], type = 'source', date, body }) {
+  const cleanBody = body.trim();
+  const tagLine = tags.join(', ');
+  const headingLine = heading ? `\n## ${heading}` : '';
+  const text = `TITLE: ${title}\nTYPE: ${type} | STATUS: settled | UPDATED: ${date}\nTAGS: ${tagLine}${headingLine}\n\n${cleanBody}`;
+  return {
+    id,
+    file,
+    title,
+    heading,
+    tags,
+    type,
+    status: 'settled',
+    created: date,
+    updated: date,
+    text,
+    hash: sha1(text)
+  };
+}
+
+// Index ALL live site content (index.html cards, work.json, career.json,
+// more/*.json, hey-world.json, writing/*.md, videos/*.md) so the chat never
+// contradicts what is currently published on lukevz.com.
 function buildPortfolioChunks() {
   const chunks = [];
+
+  // 1. Live homepage cards (index.html)
+  if (existsSync(indexHtmlPath)) {
+    try {
+      const html = readFileSync(indexHtmlPath, 'utf8');
+      const mtime = statSync(indexHtmlPath).mtime.toISOString().slice(0, 10);
+      const cardRe = /<section\s+class="card[^"]*"\s+data-card="([^"]+)"[^>]*>([\s\S]*?)<\/section>\s*(?=<section\s+class="card|<\/main>)/g;
+      const cardTitles = {
+        hero: 'Site card: Hero & intro',
+        work: 'Site card: Selected work overview',
+        about: 'Site card: About & Now',
+        capabilities: 'Site card: Capabilities & core skills',
+        'how-i-operate': 'Site card: How I operate',
+        experience: 'Site card: Experience & colleague testimonials',
+        contact: 'Site card: Contact'
+      };
+      for (const m of html.matchAll(cardRe)) {
+        const card = m[1];
+        if (card === 'contact') continue;
+        let inner = m[2]
+          .replace(/<div class="ask[\s\S]*?<\/form>\s*<\/div>/g, ' ')
+          .replace(/<footer class="card-foot">[\s\S]*?<\/footer>/g, ' ')
+          .replace(/<svg[\s\S]*?<\/svg>/g, ' ')
+          .replace(/<\/(p|h1|h2|h3|h4|li|tr|blockquote|figcaption|section|div)>/gi, '\n')
+          .replace(/<t[hd][^>]*>/gi, ' | ')
+          .replace(/<[^>]+>/g, ' ');
+        inner = decodeHtmlEntities(inner)
+          .replace(/[ \t]+/g, ' ')
+          .replace(/\n[ \t]+/g, '\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+        if (!inner) continue;
+        const route = card === 'hero' ? '/' : `/#${card}`;
+        chunks.push(makeSiteChunk({
+          id: `site:card:${card}`,
+          file: `index.html#${card}`,
+          title: cardTitles[card] || `Site card: ${card}`,
+          tags: ['site', card],
+          date: mtime,
+          body: `Route on site: ${route}\n\n${inner}`
+        }));
+      }
+    } catch (e) {
+      console.warn('  ⚠ failed to index index.html:', e.message);
+    }
+  }
+
+  // 2. Case studies (content/work.json)
   if (existsSync(workJsonPath)) {
     try {
       const work = JSON.parse(readFileSync(workJsonPath, 'utf8'));
       const mtime = statSync(workJsonPath).mtime.toISOString().slice(0, 10);
       for (const [slug, c] of Object.entries(work)) {
         const rows = (c.rows || []).map(([k, v]) => `${k}: ${v}`).join('\n');
-        const decisions = (c.decisions || []).map(d => `- ${d}`).join('\n');
+        const decisions = (c.decisions || [])
+          .map(d => (typeof d === 'string' ? `- ${d}` : `- ${d.title}: ${d.body}`))
+          .join('\n');
         const outcomes = (c.outcomes || []).map(o => `- ${o}`).join('\n');
+        const routeNote = c.soon ? `Route on site: /#work (${c.eyebrow || slug}, case study coming soon)` : `Route on site: /#work/${slug}`;
         const body = [
-          `Route on site: /#work/${slug}`,
+          routeNote,
           rows,
           `Problem: ${c.problem}`,
           `Decisions:\n${decisions}`,
           `Metric: ${c.metric}\nOutcomes:\n${outcomes}`,
           `In hindsight: ${c.hind}`
         ].join('\n\n');
-        const text = `TITLE: Case study: ${c.headline}\nTYPE: project | STATUS: settled | UPDATED: ${mtime}\nTAGS: case-studies, work, ${slug}\n\n${body}`;
-        chunks.push({
+        chunks.push(makeSiteChunk({
           id: `work:${slug}`,
           file: `work.json#${slug}`,
           title: `Case study: ${c.headline}`,
           heading: c.eyebrow || null,
           tags: ['case-studies', 'work', slug],
           type: 'project',
-          status: 'settled',
-          created: mtime,
-          updated: mtime,
-          text,
-          hash: sha1(text)
-        });
+          date: mtime,
+          body
+        }));
       }
     } catch (e) {
       console.warn('  ⚠ failed to index content/work.json:', e.message);
     }
   }
+
+  // 3. Career timeline & core principles (content/career.json)
+  if (existsSync(careerJsonPath)) {
+    try {
+      const career = JSON.parse(readFileSync(careerJsonPath, 'utf8'));
+      const mtime = statSync(careerJsonPath).mtime.toISOString().slice(0, 10);
+      const roles = (career.timeline || []).map(r => {
+        const bullets = (r.highlights || []).map(b => `  - ${b}`).join('\n');
+        return `${r.role} at ${r.company} (${r.period})\n${r.summary}\n${bullets}`;
+      }).join('\n\n');
+      const traits = (career.principles?.traits || []).map(t => `- ${t.title}: ${t.text}`).join('\n');
+      const body = `Route on site: /#career\n\n## Timeline\n${roles}\n\n## ${career.principles?.headline || 'Core principles'}\n${career.principles?.intro || ''}\n${traits}`;
+      chunks.push(makeSiteChunk({
+        id: 'site:career',
+        file: 'career.json',
+        title: 'Career timeline and core principles',
+        tags: ['careers', 'site', 'leadership'],
+        date: mtime,
+        body
+      }));
+    } catch (e) {
+      console.warn('  ⚠ failed to index content/career.json:', e.message);
+    }
+  }
+
+  // 4. More pages: gear, app stack, resources, bookshelf (content/more/*.json)
+  const gearPath = join(moreDir, 'gear.json');
+  if (existsSync(gearPath)) {
+    try {
+      const items = JSON.parse(readFileSync(gearPath, 'utf8'));
+      const mtime = statSync(gearPath).mtime.toISOString().slice(0, 10);
+      const lines = items.map(g => `- ${g.name}: ${g.detail}`).join('\n');
+      chunks.push(makeSiteChunk({
+        id: 'site:gear',
+        file: 'more/gear.json',
+        title: 'Current hardware and gear list',
+        tags: ['gear', 'site'],
+        date: mtime,
+        body: `Route on site: /#gear\n\n${lines}`
+      }));
+    } catch (e) {
+      console.warn('  ⚠ failed to index content/more/gear.json:', e.message);
+    }
+  }
+
+  const appstackPath = join(moreDir, 'appstack.json');
+  if (existsSync(appstackPath)) {
+    try {
+      const items = JSON.parse(readFileSync(appstackPath, 'utf8'));
+      const mtime = statSync(appstackPath).mtime.toISOString().slice(0, 10);
+      const lines = items.map(a => `- ${a.name}: ${a.detail}`).join('\n');
+      chunks.push(makeSiteChunk({
+        id: 'site:appstack',
+        file: 'more/appstack.json',
+        title: 'Current core app stack',
+        tags: ['tools', 'productivity', 'site'],
+        date: mtime,
+        body: `Route on site: /#appstack\n\n${lines}`
+      }));
+    } catch (e) {
+      console.warn('  ⚠ failed to index content/more/appstack.json:', e.message);
+    }
+  }
+
+  const resourcesPath = join(moreDir, 'resources.json');
+  if (existsSync(resourcesPath)) {
+    try {
+      const data = JSON.parse(readFileSync(resourcesPath, 'utf8'));
+      const mtime = statSync(resourcesPath).mtime.toISOString().slice(0, 10);
+      const sections = (data.categories || [])
+        .filter(cat => Array.isArray(cat.items) && cat.items.length)
+        .map(cat => `## ${cat.name}\n` + cat.items.map(it => `- ${it.name}${it.by ? ` (${it.by})` : ''}: ${it.note}`).join('\n'))
+        .join('\n\n');
+      if (sections) {
+        chunks.push(makeSiteChunk({
+          id: 'site:resources',
+          file: 'more/resources.json',
+          title: 'Curated UX resources and mental models',
+          tags: ['design', 'resources', 'site'],
+          date: mtime,
+          body: `Route on site: /#resources\n\n${sections}`
+        }));
+      }
+    } catch (e) {
+      console.warn('  ⚠ failed to index content/more/resources.json:', e.message);
+    }
+  }
+
+  const bookshelfPath = join(moreDir, 'bookshelf.json');
+  if (existsSync(bookshelfPath)) {
+    try {
+      const books = JSON.parse(readFileSync(bookshelfPath, 'utf8'));
+      const mtime = statSync(bookshelfPath).mtime.toISOString().slice(0, 10);
+      const lines = books.map(b => {
+        const meta = [
+          b.series || null,
+          b.rating ? `rated ${b.rating}/5` : null,
+          b.read ? `${b.readSource === 'added' ? 'added' : 'read'} ${b.read}` : null
+        ].filter(Boolean).join(', ');
+        return `- ${b.title} by ${b.author}${meta ? ` (${meta})` : ''}: ${b.desc}`;
+      });
+      // Split into ~25-book chunks so each chunk fits comfortably inside tool-result caps.
+      for (let i = 0; i < lines.length; i += 25) {
+        const part = Math.floor(i / 25) + 1;
+        chunks.push(makeSiteChunk({
+          id: `site:bookshelf:${part}`,
+          file: `more/bookshelf.json#${part}`,
+          title: `Bookshelf reading list (part ${part})`,
+          tags: ['books', 'reading', 'site'],
+          date: mtime,
+          body: `Route on site: /#bookshelf\n\n${lines.slice(i, i + 25).join('\n')}`
+        }));
+      }
+    } catch (e) {
+      console.warn('  ⚠ failed to index content/more/bookshelf.json:', e.message);
+    }
+  }
+
+  // 5. HEY World feed summary (content/hey-world.json)
   if (existsSync(heyWorldPath)) {
     try {
       const posts = JSON.parse(readFileSync(heyWorldPath, 'utf8'));
       const mtime = statSync(heyWorldPath).mtime.toISOString().slice(0, 10);
       const lines = posts.map(p => `- ${p.title} (${p.date}): ${p.blurb} (${p.url})`);
-      const body = `Published writing from my HEY World feed, listed at /#writing:\n${lines.join('\n')}`;
-      const text = `TITLE: Published writing on HEY World\nTYPE: source | STATUS: settled | UPDATED: ${mtime}\nTAGS: writing, essays, hey-world\n\n${body}`;
-      chunks.push({
+      chunks.push(makeSiteChunk({
         id: 'writing:hey-world',
         file: 'hey-world.json',
         title: 'Published writing on HEY World',
-        heading: null,
         tags: ['writing', 'essays', 'hey-world'],
-        type: 'source',
-        status: 'settled',
-        created: mtime,
-        updated: mtime,
-        text,
-        hash: sha1(text)
-      });
+        date: mtime,
+        body: `Published writing from my HEY World feed, listed at /#writing:\n${lines.join('\n')}`
+      }));
     } catch (e) {
       console.warn('  ⚠ failed to index content/hey-world.json:', e.message);
     }
   }
+
+  // 6. Full published writing posts (content/writing/*.md) and video notes (content/videos/*.md)
+  for (const [kind, dir, routeBase] of [
+    ['writing', writingDir, '/#writing'],
+    ['videos', videosDir, '/#videos']
+  ]) {
+    if (!existsSync(dir)) continue;
+    for (const entry of readdirSync(dir)) {
+      if (!entry.endsWith('.md')) continue;
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) continue;
+      const raw = readFileSync(full, 'utf8');
+      const { meta, body } = parseFrontmatter(raw);
+      const name = entry.replace(/\.md$/, '');
+      const slug = filenameToSlug(name);
+      const route = `${routeBase}/${slug}`;
+      const cleaned = body
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/^\s*#\s+.+\n+/, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+      if (!cleaned) continue;
+      const date = meta.date || statSync(full).mtime.toISOString().slice(0, 10);
+      const whole = wordCount(cleaned) <= SINGLE_CHUNK_MAX_WORDS;
+      const sections = whole ? [{ heading: '', text: cleaned }] : splitSections(cleaned);
+      for (const section of sections) {
+        chunks.push(makeSiteChunk({
+          id: sha1(`${kind}:${entry}#${section.heading}`).slice(0, 12),
+          file: `${kind}/${entry}`,
+          title: name,
+          heading: section.heading || null,
+          tags: [kind, 'site'],
+          date,
+          body: `Route on site: ${route}\n\n${section.text}`
+        }));
+      }
+    }
+  }
+
   return chunks;
 }
 

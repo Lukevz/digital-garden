@@ -12,7 +12,7 @@ case-study copy verbatim.
 
 ## Current role
 
-I'm a senior product designer at Instinct Science (https://instinct.vet/), where I design software for veterinarians. I joined at the end of 2025 after leaving PwC.
+I'm Manager of Product Design at Instinct Science (https://instinct.vet/), where I lead a team of four other designers (five of us total) designing software for veterinarians. I joined at the end of 2025 after leaving PwC and was promoted to manager in 2026.
 
 ## Career timeline
 

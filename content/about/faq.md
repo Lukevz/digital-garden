@@ -18,7 +18,7 @@ I'm Luke. Designer in Atlanta. I design software for veterinarians at Instinct, 
 
 ## Q — What do you do for work?
 
-I'm a senior product designer at Instinct — we build software for veterinarians. My specialty is design systems, which is where most of my career has been focused.
+I'm Manager of Product Design at Instinct — leading a team of four other designers (five of us total) supporting 65+ engineers building software for veterinarians. My specialty is design systems, which is where most of my career has been focused.
 
 ## Q — How long have you been designing?
 

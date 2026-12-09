@@ -1,0 +1,80 @@
+name: Rebuild second-brain index
+
+# Automatically rebuild src/data/brain-index.json whenever notes or indexed
+# portfolio/writing sources land on main, then re-check any open KB gaps.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'content/second-brain/**'
+      - 'content/work.json'
+      - 'content/career.json'
+      - 'content/hey-world.json'
+      - 'content/writing/*.md'
+      - 'content/videos/*.md'
+      - 'content/more/*.json'
+      - 'index.html'
+      - 'build/index-vault.js'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# Never let two index rebuilds race on brain-index.json.
+concurrency:
+  group: index-vault
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Rebuild vault index and re-check gaps
+        id: rebuild
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CHAT_INSIGHTS_KEY: ${{ secrets.CHAT_INSIGHTS_KEY }}
+          CHAT_INSIGHTS_URL: ${{ vars.CHAT_INSIGHTS_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GEMINI_API_KEY:-}" ]; then
+            echo "GEMINI_API_KEY secret is not set; skipping so committed embeddings are not wiped." >&2
+            exit 1
+          fi
+
+          WAS_COMPLETE="$(node -e "const fs=require('fs');try{console.log(Boolean(JSON.parse(fs.readFileSync('src/data/brain-index.json','utf8')).embeddingsComplete))}catch{console.log(false)}")"
+          LOG_FILE="$RUNNER_TEMP/index.log"
+          node build/index-vault.js | tee "$LOG_FILE"
+
+          echo '## Vault index rebuild' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat "$LOG_FILE" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+          if grep -q "content unchanged" "$LOG_FILE" && [ "$WAS_COMPLETE" = "true" ]; then
+            echo "should_commit=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_commit=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit updated brain-index.json
+        if: steps.rebuild.outputs.should_commit == 'true'
+        run: |
+          set -euo pipefail
+          if git diff --quiet src/data/brain-index.json; then
+            echo "No changes to src/data/brain-index.json."
+            exit 0
+          fi
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/brain-index.json
+          git commit -m "Rebuild second-brain index"
+          git pull --rebase origin main
+          git push origin main

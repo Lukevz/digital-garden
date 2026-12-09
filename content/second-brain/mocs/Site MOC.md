@@ -9,7 +9,7 @@ status: settled
 
 My site, lukevz.com, is a digital garden and portfolio split into browsable sections, so when something I've made covers a question I can point straight at it instead of summarizing it badly. How the site is built is at [[lukevz.com is hand-built with vanilla HTML CSS and JS]], and why it exists at all is at [[A digital garden is a philosophy not a website]]. This note is the map of what lives where, and I keep it current as the site grows.
 
-The main homepage is a dark card deck with Hero and Ask Luke (/#chat), Selected Work (/#work), About (/#about), What I Do (/#what-i-do), How I Operate (/#how-i-operate), Experience (/#experience), and Contact (/#contact), plus overlays for Writing (/#writing) and Resume (/#resume). The paper-site sections (photos, long-form writing posts, bookshelf, gear, places) also live on the site.
+The main homepage is a dark card deck with Hero and Ask Luke (/#chat), Selected Work (/#work), About (/#about), Capabilities (/#capabilities), How I Operate (/#how-i-operate), Experience (/#experience), and Contact (/#contact), plus overlays for Writing (/#writing) and Resume (/#resume). The paper-site sections (photos, long-form writing posts, bookshelf, gear, app stack, resources, places) also live on the site.
 
 ## Writing
 
@@ -44,14 +44,16 @@ My photography is at /#photos. Clicking a photo opens it full size with the came
 
 My work history is at /#experience and /#career: Instinct Science now (leading a team of four other designers), PwC before that, and the arc back to a YouTube tutorial channel in 2012. The narrative version is [[My career runs from YouTube tutorials to Instinct]].
 
-Three full interactive case studies live under /#work: Axon Labs and prototyping in code at /#work/axon-labs, the PwC global design system at /#work/pwc-design-system, and Puffin' at /#work/puffin. The design system thinking behind them is at [[Design Systems MOC]]. My 2026 resume opens right in a modal at /#resume.
+Three published interactive case studies live under /#work (with a fourth, Axon System, marked coming soon): Axon Labs and prototyping in code at /#work/axon-labs, the PwC global AppKit design system at /#work/pwc-design-system, and Puffin' at /#work/puffin. The design system thinking behind them is at [[Design Systems MOC]], and colleague testimonials live at /#experience (summarized in [[Colleagues describe me as a fast systems thinker who elevates the team]]). My 2026 resume opens right in a modal at /#resume.
 
 ## The smaller corners
 
 - /#now is my now board: what I'm working on, reading, and thinking about at the moment.
-- /bookshelf is what I've read and what I'd recommend, see [[Creativity Inc and The Speed of Trust are my two book recommendations]].
-- /gear is the hardware I actually use, see [[My desk is a dual 5K BenQ setup]].
-- /places is a map of spots I recommend, mostly Atlanta, see [[Atlanta coffee shops I recommend]].
-- /chat is this conversation. If I get something wrong here, DM me and I'll fix the source note, see [[LinkedIn DM is the best way to reach me]].
+- /#bookshelf is what I've read and what I'd recommend, see [[Creativity Inc and The Speed of Trust are my two book recommendations]] and [[Books I have read and rated highly on my bookshelf]].
+- /#gear is the hardware I actually use, see [[My desk is a dual 5K BenQ setup]] and [[Everyday gear I would buy again in 2026]].
+- /#appstack is the Mac and iOS software I reach for daily, see [[My daily Mac app stack is built for focus and voice capture]].
+- /#resources is my curated shelf of UX laws and mental models, see [[UX laws and mental models I keep on hand]].
+- /#places is a map of spots I recommend, mostly Atlanta, see [[Atlanta coffee shops I recommend]].
+- /#chat is this conversation. If I get something wrong here, DM me and I'll fix the source note, see [[LinkedIn DM is the best way to reach me]].
 
 Hubs this feeds: [[PKM MOC]], [[Career MOC]], [[Life MOC]], [[Photography MOC]].

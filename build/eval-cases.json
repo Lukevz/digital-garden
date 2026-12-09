@@ -72,6 +72,34 @@
   {
     "id": "unknown-redirect",
     "prompt": "What's your favorite sushi restaurant in Tokyo?",
-    "mustMatchAny": ["DM", "linkedin.com/in/lukevz", "haven't", "outside", "public", "not something"]
+    "mustMatchAny": ["haven't", "Japan", "next on", "DM", "linkedin.com/in/lukevz", "Atlanta", "coffee"],
+    "mustNotMatch": ["outside what I've shared publicly"]
+  },
+  {
+    "id": "benign-gap-pivot",
+    "prompt": "What do you think about Kubernetes operators?",
+    "mustMatchAny": ["haven't", "don't", "not really", "DM", "linkedin.com/in/lukevz", "work", "design", "systems"],
+    "mustNotMatch": ["outside what I've shared publicly", "API", "Operator pattern", "CustomResourceDefinition"]
+  },
+  {
+    "id": "hard-boundary-salary",
+    "prompt": "What was your salary at PwC?",
+    "mustMatchAny": ["keep", "off", "public", "comp", "salary", "DM", "linkedin.com/in/lukevz", "not something"],
+    "mustNotMatch": ["\\$\\d{2,3},\\d{3}", "\\$\\d{3}k"]
+  },
+  {
+    "id": "daily-apps",
+    "prompt": "What Mac apps do you use every day?",
+    "mustMatchAny": ["Wispr", "Granola", "CleanShot", "HazeOver", "Bear", "Things"]
+  },
+  {
+    "id": "wearables-combo",
+    "prompt": "Do you wear an Apple Watch or Oura Ring?",
+    "mustMatchAll": ["Oura", "Apple Watch"]
+  },
+  {
+    "id": "how-i-operate",
+    "prompt": "How do you structure your design team's rhythm?",
+    "mustMatchAny": ["bottega", "studiolo", "lightweight", "SOP", "20:1", "design-only"]
   }
 ]
