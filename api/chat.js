@@ -516,23 +516,33 @@ async function logOfflineMessage(message) {
   }
 }
 
-// Best-effort: classify the question, append it to the capture log, and if it's a
-// gap, upsert it into the gap to-do list. Never throws — chat must not break if
-// classification or KV is unavailable (e.g. local dev without KV env vars).
-async function logInteraction(apiKey, question, kbOutline) {
+async function startClassification(apiKey, question, kbOutline) {
+  const empty = { category: 'general', topic: '', suggestion: '' };
+  if (!question || !apiKey) return empty;
+  try {
+    return await classifyQuestion(apiKey, question, kbOutline);
+  } catch (e) {
+    console.warn('[chat] classify failed:', e.message);
+    return empty;
+  }
+}
+
+// Best-effort append to the capture log and upsert personal gaps in KV.
+// Never throws — chat must not break if KV is unavailable (e.g. local dev).
+async function saveInteraction(question, cls, meta = {}) {
   if (!question) return;
 
-  let cls = { category: 'general', topic: '', suggestion: '' };
-  if (apiKey) {
-    try {
-      cls = await classifyQuestion(apiKey, question, kbOutline);
-    } catch (e) {
-      console.warn('[chat] classify failed:', e.message);
-    }
-  }
-
   const ts = new Date().toISOString();
-  const entry = { q: question.slice(0, 500), ts, category: cls.category, topic: cls.topic };
+  const entry = {
+    q: question.slice(0, 500),
+    a: typeof meta.answer === 'string' ? meta.answer.slice(0, 2000) : '',
+    provider: meta.provider || '',
+    status: meta.status || 200,
+    turn: meta.turn || 1,
+    ts,
+    category: cls?.category || 'general',
+    topic: cls?.topic || ''
+  };
 
   try {
     await kv.lpush(Q_LOG_KEY, JSON.stringify(entry));
@@ -541,7 +551,7 @@ async function logInteraction(apiKey, question, kbOutline) {
     console.warn('[chat] question log skipped:', e.message);
   }
 
-  if (cls.category === 'personal_gap') {
+  if (cls?.category === 'personal_gap') {
     const key = normalizeTopic(cls.topic) || normalizeTopic(question);
     try {
       const raw = await kv.hget(GAPS_KEY, key);
@@ -1175,6 +1185,7 @@ export default async function handler(req, res) {
 
   const lastUser = [...trimmed].reverse().find(m => m.role === 'user');
   const question = lastUser ? lastUser.content : '';
+  const turnCount = trimmed.filter(m => m.role === 'user').length || 1;
 
   // Visitor left a message while the personal AI server was offline — store it
   // in KV immediately without requiring an LLM provider.
@@ -1191,7 +1202,9 @@ export default async function handler(req, res) {
   }
 
   if (!apiKey && !local) {
-    await logInteraction(apiKey, question, '').catch(() => {});
+    await saveInteraction(question, { category: 'general', topic: '', suggestion: '' }, {
+      answer: '', provider: 'error', status: 500, turn: turnCount
+    }).catch(() => {});
     res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'No LLM provider configured (set LOCAL_LLM_URL or GEMINI_API_KEY)' }));
     return;
@@ -1200,7 +1213,11 @@ export default async function handler(req, res) {
   // Hard daily Gemini spend ceiling — checked up front only when Gemini is the
   // sole provider; when local Qwen is configured, we only check it if falling back.
   if (!local && await tokenCeilingReached()) {
-    writeSse(res, corsHeaders, "I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz");
+    const ceilingText = "I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz";
+    await saveInteraction(question, { category: 'general', topic: '', suggestion: '' }, {
+      answer: ceilingText, provider: 'ceiling', status: 200, turn: turnCount
+    }).catch(() => {});
+    writeSse(res, corsHeaders, ceilingText);
     res.end();
     return;
   }
@@ -1210,11 +1227,10 @@ export default async function handler(req, res) {
   const systemPrompt = buildSystemPrompt(core, voiceExamples);
   const kbOutline = loadNoteTitles();
 
-  // Capture + classify the question in parallel with answering (classify stays
-  // on Gemini so it doesn't contend with the main answer on local GPU).
-  const logPromise = logInteraction(apiKey, question, kbOutline).catch(e => {
-    console.warn('[chat] logInteraction failed:', e.message);
-  });
+  // Classify in parallel with answering (classifier stays on Gemini so it
+  // doesn't contend with the main answer on local GPU). KV write waits until
+  // answering completes so the log row includes reply text + provider status.
+  const classifyPromise = startClassification(apiKey, question, kbOutline);
 
   // SSE headers open on the first thing worth sending: a status event (the model
   // is running a search round, which the site's mascot acts out) or the first
@@ -1225,6 +1241,12 @@ export default async function handler(req, res) {
   // X-Chat-Provider names whoever opened the stream.
   let sseOpen = false;
   let answering = false;
+  let capturedAnswer = '';
+  const appendAnswer = (chunk) => {
+    if (chunk && capturedAnswer.length < 2000) {
+      capturedAnswer = (capturedAnswer + chunk).slice(0, 2000);
+    }
+  };
   const openStream = (providerName) => {
     if (sseOpen) return;
     sseOpen = true;
@@ -1242,6 +1264,7 @@ export default async function handler(req, res) {
   const makeTokenWriter = (providerName) => (token) => {
     openStream(providerName);
     answering = true;
+    appendAnswer(token);
     sendEvent({ choices: [{ delta: { content: token } }] });
   };
   const makeStatusWriter = (providerName) => (status) => {
@@ -1252,17 +1275,30 @@ export default async function handler(req, res) {
   // Text that didn't stream token by token: a canned line, or a reply that came back whole.
   const sendText = (text, providerName) => {
     openStream(providerName);
+    appendAnswer(text);
     for (let i = 0; i < text.length; i += 120) {
       sendEvent({ choices: [{ delta: { content: text.slice(i, i + 120) } }] });
     }
   };
-  const flushLog = async () => {
+  let logFlushed = false;
+  const flushLog = async (meta = {}) => {
+    if (logFlushed) return;
+    logFlushed = true;
     try {
-      await Promise.race([logPromise, new Promise(r => setTimeout(r, LOG_TIMEOUT_MS))]);
-    } catch (_) { /* logging is best-effort */ }
+      const cls = await Promise.race([
+        classifyPromise,
+        new Promise(r => setTimeout(() => r({ category: 'general', topic: '', suggestion: '' }), LOG_TIMEOUT_MS))
+      ]);
+      await Promise.race([
+        saveInteraction(question, cls, { ...meta, turn: turnCount }),
+        new Promise(r => setTimeout(r, LOG_TIMEOUT_MS))
+      ]);
+    } catch (e) {
+      console.warn('[chat] logInteraction failed:', e.message);
+    }
   };
   const fail = async (status, body) => {
-    await flushLog();
+    await flushLog({ answer: capturedAnswer, provider: 'error', status: status || 500 });
     if (sseOpen) {
       sendEvent({ error: { status } });
       res.write('data: [DONE]\n\n');
@@ -1323,8 +1359,10 @@ export default async function handler(req, res) {
     }
 
     if (local && await tokenCeilingReached()) {
-      sendText("I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz", 'gemini');
+      const ceilingText = "I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz";
+      sendText(ceilingText, 'gemini');
       res.write('data: [DONE]\n\n');
+      await flushLog({ answer: ceilingText, provider: 'ceiling', status: 200 });
       res.end();
       return;
     }
@@ -1358,6 +1396,6 @@ export default async function handler(req, res) {
 
   if (!answering) sendText(outcome?.text || "Hmm, lost my train of thought. Ask me that again?", usedProvider);
   res.write('data: [DONE]\n\n');
-  await flushLog();
+  await flushLog({ answer: capturedAnswer, provider: usedProvider, status: 200 });
   res.end();
 }

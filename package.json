@@ -7,6 +7,7 @@
     "dev": "node build/dev.js",
     "index": "node build/index-vault.js",
     "gaps": "node build/check-gaps.js",
+    "chat-audit": "node build/export-chat-log.js",
     "eval": "node build/eval-chat.js",
     "lora-data": "node build/build-lora-dataset.js"
   },

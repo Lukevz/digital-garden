@@ -23,6 +23,7 @@ content/second-brain/.obsidian/
 # Logs
 *.log
 npm-debug.log*
+logs/
 
 # Environment files
 .env

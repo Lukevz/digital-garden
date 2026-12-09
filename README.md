@@ -14,8 +14,34 @@ npm run dev      # http://localhost:3000 — static server + the api/ routes the
 ```
 
 Optional keys go in `.env.local` (gitignored): `GEMINI_API_KEY` for the chat
-backend and the vault index, `MAPBOX_PUBLIC_TOKEN` and `GOOGLE_MY_MAPS_ID` for
-Places. The site renders without them.
+backend and the vault index, `CHAT_INSIGHTS_KEY` for pulling production chat
+logs, and `MAPBOX_PUBLIC_TOKEN` / `GOOGLE_MY_MAPS_ID` for Places. The site
+renders without them.
+
+## Audit chat logs
+
+Visitor questions, bot replies, offline fallback messages, and KB gaps are
+stored in Vercel KV and served by `/api/chat-insights`. To pull and audit them
+locally:
+
+1. Copy `CHAT_INSIGHTS_KEY` from Vercel Project Settings → Environment Variables
+   into `.env.local` (gitignored):
+
+   ```bash
+   CHAT_INSIGHTS_KEY=your-secret-here
+   ```
+
+2. Run the audit exporter whenever you want an updated spreadsheet or JSON dump:
+
+   ```bash
+   npm run chat-audit
+   ```
+
+   This writes `logs/chat-audit.csv` (spreadsheet) and `logs/chat-audit.json`
+   (structured log + open KB gaps). Both live in `logs/` (gitignored) and merge
+   incrementally with earlier local runs so history past KV's 1,000-entry cap
+   is preserved. Pass `--fresh` to rebuild from the current KV snapshot or
+   `--limit=N` to cap how many records are fetched.
 
 ## Where things are
 
@@ -24,8 +50,8 @@ Places. The site renders without them.
 - `content/` — writing, photos, the folio's JSON, and the second-brain vault
 - `api/` — Vercel functions: content listing, Mapbox token, Places, chat
 - `build/` — the dev server, the vault indexer (`npm run index`), the KB-gap
-  check (`npm run gaps`), and one-off asset scripts (covers, collections,
-  resource images)
+  check (`npm run gaps`), the chat audit exporter (`npm run chat-audit`), and
+  one-off asset scripts (covers, collections, resource images)
 
 ## Deploy
 
