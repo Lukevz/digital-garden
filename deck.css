@@ -160,6 +160,8 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 .bolt .lt{animation:bolt-pulse 2.4s ease-in-out infinite}
 .bolt .dot{animation:bolt-fade 1.2s ease-in-out infinite}.bolt .d2{animation-delay:.2s}.bolt .d3{animation-delay:.4s}
 .bolt .eq{animation:bolt-fade .5s steps(2) infinite}.bolt .q2{animation-delay:.17s}.bolt .q3{animation-delay:.34s}
+.bolt .scan{animation:bolt-scan 1.4s steps(9,jump-none) infinite alternate}
+@keyframes bolt-scan{to{transform:translateX(8px)}}
 .bolt[data-face=happy] svg{animation:bolt-hop .9s cubic-bezier(.3,.7,.4,1) 2}
 .bolt[data-face=error] svg{animation:bolt-jit .3s steps(2) 4}
 @keyframes bolt-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}

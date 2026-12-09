@@ -45,10 +45,14 @@ means that file.
 - **Bolt Jr** is the chat's mascot (js/deck.js and deck.css, "Bolt Jr"): a 16 × 10 pixel robot
   head drawn as SVG rects (no font, so no glyph subset), ONE element that moves into the
   line-number gutter of whichever line is talking (`.has-bot` hides that line's number).
-  Its visor is the state: `idle`, `think` (until the first token), `talk` (streaming),
-  `happy` (1.8s after an answer), `error` (6s). The options it was picked from, plus visor faces
-  for states the client can't see yet (searching notes, no note covers it, token ceiling), are in
-  the "Ask Luke mascot options" canvas; those need `api/chat.js` to send an event first.
+  Its visor is the state: `idle`, `think` (until the first token), `search` (a bar sweeps the
+  visor; the server sent `{status:"searching"}`), `talk` (streaming), `happy` (1.8s after an
+  answer), `error` (6s). The options it was picked from, plus faces for states still unwired (no
+  note covers it, token ceiling), are in the "Ask Luke mascot options" canvas.
+- ⚠️ **`api/chat.js` opens the stream before the answer now.** A search round sends
+  `{status:"searching"}`, which opens the SSE headers, so the local-Qwen-to-Gemini fallback keys
+  off `answering` (an answer token went out), not `sseOpen`. A failure after the headers are out
+  goes down the stream as `{error:{status}}` (`fail()`), which the deck reads like an HTTP error.
   ⚠️ `rich()` replaces a line's children, so a reply's text lives in its own span beside the bot.
 - **Placeholders still to fill:** the before/after drawing in
   the case studies, and an email address (LinkedIn stands in on the contact card).

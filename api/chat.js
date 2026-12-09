@@ -895,9 +895,10 @@ async function readOllamaStream(res, onToken) {
 /**
  * Agentic answer: let the model search the vault up to MAX_TOOL_ROUNDS times,
  * streaming the final answer live via onToken as soon as visible text arrives.
+ * onStatus('searching') fires before each round of tool calls runs.
  * Returns { text, streamed } or { errorStatus, errorBody, streamed }.
  */
-async function answerWithTools(provider, systemPrompt, conversation, embedApiKey, onToken) {
+async function answerWithTools(provider, systemPrompt, conversation, embedApiKey, onToken, onStatus) {
   const messages = [{ role: 'system', content: systemPrompt }, ...conversation];
   const isOllama = provider.protocol === 'ollama';
   let toolContextChars = 0;
@@ -957,6 +958,7 @@ async function answerWithTools(provider, systemPrompt, conversation, embedApiKey
     }
 
     messages.push({ role: 'assistant', content: turn.content || '', tool_calls: turn.toolCalls });
+    if (onStatus) onStatus('searching');
     for (const call of turn.toolCalls) {
       let args = {};
       const rawArgs = call.function?.arguments;
@@ -1082,9 +1084,15 @@ export default async function handler(req, res) {
     console.warn('[chat] logInteraction failed:', e.message);
   });
 
-  // SSE headers open lazily on the first visible token so any pre-token
-  // failure on local Qwen still falls back cleanly to Gemini.
+  // SSE headers open on the first thing worth sending: a status event (the model
+  // is running a search round, which the site's mascot acts out) or the first
+  // visible token. Falling back from local Qwen to Gemini keys off `answering`
+  // (an answer token has gone out), NOT off the headers, so a status event never
+  // costs the fallback. Once the headers are out a failure can't be an HTTP
+  // status any more, so fail() sends it down the stream as {error:{status}}.
+  // X-Chat-Provider names whoever opened the stream.
   let sseOpen = false;
+  let answering = false;
   const openStream = (providerName) => {
     if (sseOpen) return;
     sseOpen = true;
@@ -1098,9 +1106,33 @@ export default async function handler(req, res) {
       'X-Accel-Buffering': 'no'
     });
   };
+  const sendEvent = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
   const makeTokenWriter = (providerName) => (token) => {
     openStream(providerName);
-    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: token } }] })}\n\n`);
+    answering = true;
+    sendEvent({ choices: [{ delta: { content: token } }] });
+  };
+  const makeStatusWriter = (providerName) => (status) => {
+    if (answering) return;
+    openStream(providerName);
+    sendEvent({ status });
+  };
+  // Text that didn't stream token by token: a canned line, or a reply that came back whole.
+  const sendText = (text, providerName) => {
+    openStream(providerName);
+    for (let i = 0; i < text.length; i += 120) {
+      sendEvent({ choices: [{ delta: { content: text.slice(i, i + 120) } }] });
+    }
+  };
+  const fail = (status, body) => {
+    if (sseOpen) {
+      sendEvent({ error: { status } });
+      res.write('data: [DONE]\n\n');
+      res.end();
+      return;
+    }
+    res.writeHead(status, { ...corsHeaders, 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
   };
 
   let outcome = null;
@@ -1122,7 +1154,7 @@ export default async function handler(req, res) {
         call: (payload, remainingMs) => callLocal(local, payload, remainingMs)
       };
       try {
-        outcome = await answerWithTools(localProvider, systemPrompt, trimmed, apiKey, makeTokenWriter('local'));
+        outcome = await answerWithTools(localProvider, systemPrompt, trimmed, apiKey, makeTokenWriter('local'), makeStatusWriter('local'));
         if (!outcome.errorStatus) {
           usedProvider = 'local';
         } else {
@@ -1130,7 +1162,7 @@ export default async function handler(req, res) {
         }
       } catch (e) {
         console.warn('[chat] local LLM unreachable:', e.message);
-        outcome = { errorStatus: 502, errorBody: e.message, streamed: sseOpen };
+        outcome = { errorStatus: 502, errorBody: e.message, streamed: answering };
       } finally {
         await releaseLocalSlot(slot.slotKey);
       }
@@ -1140,18 +1172,17 @@ export default async function handler(req, res) {
     }
   }
 
-  // Fallback to Gemini (only if we haven't already started streaming bytes).
-  if (!sseOpen && (!outcome || outcome.errorStatus)) {
+  // Fallback to Gemini (only if no answer token has gone out yet).
+  if (!answering && (!outcome || outcome.errorStatus)) {
     if (!apiKey) {
       const status = outcome?.errorStatus || 502;
-      res.writeHead(status, { ...corsHeaders, 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'upstream error', status, detail: outcome?.errorBody || 'local LLM unavailable' }));
+      fail(status, { error: 'upstream error', status, detail: outcome?.errorBody || 'local LLM unavailable' });
       return;
     }
 
     if (local && await tokenCeilingReached()) {
-      writeSse(res, corsHeaders, "I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz",
-        passCookie ? { 'Set-Cookie': passCookie } : {});
+      sendText("I've hit my thinking budget for today, so I'm going quiet until tomorrow. If it can't wait, DM me: linkedin.com/in/lukevz", 'gemini');
+      res.write('data: [DONE]\n\n');
       res.end();
       return;
     }
@@ -1166,33 +1197,25 @@ export default async function handler(req, res) {
       call: (payload) => callGeminiWithRetry(apiKey, payload)
     };
     try {
-      outcome = await answerWithTools(geminiProvider, systemPrompt, trimmed, apiKey, makeTokenWriter('gemini'));
+      outcome = await answerWithTools(geminiProvider, systemPrompt, trimmed, apiKey, makeTokenWriter('gemini'), makeStatusWriter('gemini'));
       usedProvider = 'gemini';
     } catch (e) {
-      if (!sseOpen) {
-        res.writeHead(502, { ...corsHeaders, 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'upstream fetch failed', detail: e.message }));
+      if (!answering) {
+        fail(502, { error: 'upstream fetch failed', detail: e.message });
         return;
       }
       outcome = { text: '', streamed: true };
     }
   }
 
-  if (!sseOpen && outcome?.errorStatus) {
+  if (!answering && outcome?.errorStatus) {
     const errorTag = outcome.errorStatus === 429 ? 'rate_limited' : 'upstream error';
-    res.writeHead(outcome.errorStatus || 502, { ...corsHeaders, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: errorTag, status: outcome.errorStatus, detail: outcome.errorBody }));
+    fail(outcome.errorStatus || 502, { error: errorTag, status: outcome.errorStatus, detail: outcome.errorBody });
     return;
   }
 
-  if (sseOpen) {
-    res.write('data: [DONE]\n\n');
-  } else {
-    writeSse(res, corsHeaders, outcome?.text || "Hmm, lost my train of thought. Ask me that again?", {
-      ...(passCookie ? { 'Set-Cookie': passCookie } : {}),
-      'X-Chat-Provider': usedProvider
-    });
-  }
+  if (!answering) sendText(outcome?.text || "Hmm, lost my train of thought. Ask me that again?", usedProvider);
+  res.write('data: [DONE]\n\n');
   try {
     await Promise.race([logPromise, new Promise(r => setTimeout(r, LOG_TIMEOUT_MS))]);
   } catch (_) { /* logging is best-effort */ }

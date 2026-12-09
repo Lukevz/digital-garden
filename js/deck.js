@@ -538,6 +538,7 @@
   const VISOR = {
     idle: [K, 'kkEEkkEEkk', 'kkEEkkEEkk', K],
     think: ['kkkEEkkEEk', 'kkkEEkkEEk', K, 'kkk1k2k3kk'],
+    search: [K, K, K, K],  // the server is running search_notes: a bar sweeps the visor (S)
     talk: [K, 'kkEEkkEEkk', K, 'kkk4564kkk'],
     happy: [K, 'kkEkkkkEkk', 'kEkEkkEkEk', K],
     error: ['kRkRkkRkRk', 'kkRkkkkRkk', 'kRkRkkRkRk', K],
@@ -558,6 +559,7 @@
       return run;
     }));
     const g = Object.entries(groups).map(([k, r]) => (k === 'base' ? r.join('') : `<g class="${BOLT_CLS[k]}">${r.join('')}</g>`));
+    if (face === 'search') g.push(`<rect class="scan" x="3" y="5" width="2" height="2" fill="${BOLT_INK.E}"/>`);
     return `<svg viewBox="0 0 16 10" shape-rendering="crispEdges">${g.join('')}</svg>`;
   };
 
@@ -636,7 +638,13 @@
         buf = lines.pop();
         for (const l of lines) {
           if (!l.startsWith('data:') || l.includes('[DONE]')) continue;
-          try { text += JSON.parse(l.slice(5)).choices?.[0]?.delta?.content || ''; } catch { /* not ours */ }
+          let ev;
+          try { ev = JSON.parse(l.slice(5)); } catch { continue; /* not ours */ }
+          // api/chat.js sends {status} while it searches the notes, and {error} for a
+          // failure after the stream has opened (it can't be an HTTP status by then).
+          if (ev.error) throw Object.assign(new Error('chat ' + ev.error.status), { status: ev.error.status });
+          if (ev.status === 'searching' && !text) botFace('search');
+          text += ev.choices?.[0]?.delta?.content || '';
         }
         if (text && !timer) {
           botFace('talk');
