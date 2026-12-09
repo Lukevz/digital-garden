@@ -29,7 +29,7 @@ const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 // cheap tier, so there's no separate lite model to fall back to here.
 // Override either independently with GEMINI_MODEL / GEMINI_CLASSIFY_MODEL if needed.
 const CLASSIFY_MODEL = process.env.GEMINI_CLASSIFY_MODEL || MODEL;
-const TEMPERATURE = 0.4;
+const TEMPERATURE = 0.25;
 const MAX_TURNS = 20;
 // Exponential backoff for transient upstream throttling (429) / unavailability (503).
 const RETRY_DELAYS_MS = [800, 1600, 3200];

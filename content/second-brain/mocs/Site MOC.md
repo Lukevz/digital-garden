@@ -1,15 +1,15 @@
 ---
 title: Site MOC
 created: 2026-07-26
-updated: 2026-07-29
+updated: 2026-12-08
 tags: [websites, sitemap, mocs]
 type: moc
 status: settled
 ---
 
-My site, lukevz.com, is a digital garden split into browsable sections, so when something I've made covers a question I can point straight at it instead of summarizing it badly. How the site is built is at [[lukevz.com is hand-built with vanilla HTML CSS and JS]], and why it exists at all is at [[A digital garden is a philosophy not a website]]. This note is the map of what lives where, and I keep it current as the site grows.
+My site, lukevz.com, is a digital garden and portfolio split into browsable sections, so when something I've made covers a question I can point straight at it instead of summarizing it badly. How the site is built is at [[lukevz.com is hand-built with vanilla HTML CSS and JS]], and why it exists at all is at [[A digital garden is a philosophy not a website]]. This note is the map of what lives where, and I keep it current as the site grows.
 
-The four sections in the top bar are Career, Writing, Videos, and Photos. Career is the home view. Everything else hangs off the launchpad grid or the overflow menu.
+The main homepage is a dark card deck with Hero and Ask Luke (/#chat), Selected Work (/#work), About (/#about), What I Do (/#what-i-do), How I Operate (/#how-i-operate), Experience (/#experience), and Contact (/#contact), plus overlays for Writing (/#writing) and Resume (/#resume). The paper-site sections (photos, long-form writing posts, bookshelf, gear, places) also live on the site.
 
 ## Writing
 
@@ -42,9 +42,9 @@ My photography is at /#photos. Clicking a photo opens it full size with the came
 
 ## Career, case studies, and resume
 
-My work history is at /#career: Instinct now, PwC before that, and the arc back to a YouTube tutorial channel in 2012. The narrative version is [[My career runs from YouTube tutorials to Instinct]].
+My work history is at /#experience and /#career: Instinct Science now (leading a team of four other designers), PwC before that, and the arc back to a YouTube tutorial channel in 2012. The narrative version is [[My career runs from YouTube tutorials to Instinct]].
 
-Written case studies are at /#case-studies: the UX pattern library serving 50-plus teams, the Figma migration that upskilled 120 designers, modular generators that cut design time 80 percent, and workflow automation worth 30 percent time savings. The design system thinking behind them is at [[Design Systems MOC]]. There's also a resume at /#resume. Portfolio and Labs are on the site but not open yet.
+Three full interactive case studies live under /#work: Axon Labs and prototyping in code at /#work/axon-labs, the PwC global design system at /#work/pwc-design-system, and Puffin' at /#work/puffin. The design system thinking behind them is at [[Design Systems MOC]]. My 2026 resume opens right in a modal at /#resume.
 
 ## The smaller corners
 

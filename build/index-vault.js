@@ -33,6 +33,8 @@ import { loadApiKey } from './gemini-key.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(__dirname, '..');
 const vaultDir = join(rootDir, 'content', 'second-brain');
+const workJsonPath = join(rootDir, 'content', 'work.json');
+const heyWorldPath = join(rootDir, 'content', 'hey-world.json');
 const outPath = join(rootDir, 'src', 'data', 'brain-index.json');
 
 const EMBED_MODEL = 'gemini-embedding-001';
@@ -178,6 +180,73 @@ function buildChunks(notes) {
         text,
         hash: sha1(text)
       });
+    }
+  }
+  return chunks;
+}
+
+// Also index live portfolio data (content/work.json case studies +
+// content/hey-world.json writing list) so chat answers stay aligned with the
+// homepage and always carry the exact /#work/<slug> routes.
+function buildPortfolioChunks() {
+  const chunks = [];
+  if (existsSync(workJsonPath)) {
+    try {
+      const work = JSON.parse(readFileSync(workJsonPath, 'utf8'));
+      const mtime = statSync(workJsonPath).mtime.toISOString().slice(0, 10);
+      for (const [slug, c] of Object.entries(work)) {
+        const rows = (c.rows || []).map(([k, v]) => `${k}: ${v}`).join('\n');
+        const decisions = (c.decisions || []).map(d => `- ${d}`).join('\n');
+        const outcomes = (c.outcomes || []).map(o => `- ${o}`).join('\n');
+        const body = [
+          `Route on site: /#work/${slug}`,
+          rows,
+          `Problem: ${c.problem}`,
+          `Decisions:\n${decisions}`,
+          `Metric: ${c.metric}\nOutcomes:\n${outcomes}`,
+          `In hindsight: ${c.hind}`
+        ].join('\n\n');
+        const text = `TITLE: Case study: ${c.headline}\nTYPE: project | STATUS: settled | UPDATED: ${mtime}\nTAGS: case-studies, work, ${slug}\n\n${body}`;
+        chunks.push({
+          id: `work:${slug}`,
+          file: `work.json#${slug}`,
+          title: `Case study: ${c.headline}`,
+          heading: c.eyebrow || null,
+          tags: ['case-studies', 'work', slug],
+          type: 'project',
+          status: 'settled',
+          created: mtime,
+          updated: mtime,
+          text,
+          hash: sha1(text)
+        });
+      }
+    } catch (e) {
+      console.warn('  ⚠ failed to index content/work.json:', e.message);
+    }
+  }
+  if (existsSync(heyWorldPath)) {
+    try {
+      const posts = JSON.parse(readFileSync(heyWorldPath, 'utf8'));
+      const mtime = statSync(heyWorldPath).mtime.toISOString().slice(0, 10);
+      const lines = posts.map(p => `- ${p.title} (${p.date}): ${p.blurb} (${p.url})`);
+      const body = `Published writing from my HEY World feed, listed at /#writing:\n${lines.join('\n')}`;
+      const text = `TITLE: Published writing on HEY World\nTYPE: source | STATUS: settled | UPDATED: ${mtime}\nTAGS: writing, essays, hey-world\n\n${body}`;
+      chunks.push({
+        id: 'writing:hey-world',
+        file: 'hey-world.json',
+        title: 'Published writing on HEY World',
+        heading: null,
+        tags: ['writing', 'essays', 'hey-world'],
+        type: 'source',
+        status: 'settled',
+        created: mtime,
+        updated: mtime,
+        text,
+        hash: sha1(text)
+      });
+    } catch (e) {
+      console.warn('  ⚠ failed to index content/hey-world.json:', e.message);
     }
   }
   return chunks;
@@ -493,6 +562,7 @@ export async function indexVault() {
   const files = walkVault(vaultDir);
   const notes = loadNotes(files);
   const chunks = buildChunks(notes);
+  chunks.push(...buildPortfolioChunks());
   chunks.push(...await buildSynthesisChunks(notes));
   const bm25 = buildBm25(chunks);
   const complete = await addEmbeddings(chunks);

@@ -527,6 +527,56 @@
     return el;
   };
 
+  /* ---- Bolt Jr: the chat's mascot (deck.css, "Bolt Jr") ----
+     A 16 x 10 sprite, drawn as SVG rects so it needs no font. It sits in the gutter of
+     the line that is talking (the heading at rest, then each reply) and its visor acts
+     out what the chat is doing. Rows 4 to 7 are the visor: VISOR holds a face per state. */
+
+  const BOLT_INK = { w: '#EDEDEF', s: '#9A9AA2', d: '#5A5A62', k: '#0A0A0B', E: '#9CC7B8', A: '#BFB2FF', R: '#D2B9C5' };
+  const BOLT_CLS = { E: 'eye', A: 'lt', 1: 'dot', 2: 'dot d2', 3: 'dot d3', 4: 'eq', 5: 'eq q2', 6: 'eq q3' };
+  const K = 'kkkkkkkkkk';
+  const VISOR = {
+    idle: [K, 'kkEEkkEEkk', 'kkEEkkEEkk', K],
+    think: ['kkkEEkkEEk', 'kkkEEkkEEk', K, 'kkk1k2k3kk'],
+    talk: [K, 'kkEEkkEEkk', K, 'kkk4564kkk'],
+    happy: [K, 'kkEkkkkEkk', 'kEkEkkEkEk', K],
+    error: ['kRkRkkRkRk', 'kkRkkkkRkk', 'kRkRkkRkRk', K],
+  };
+  const boltSVG = (face) => {
+    const v = VISOR[face];
+    const ant = face === 'error' ? 'd' : 'A';
+    const rows = [`.......${ant}${ant}.......`, '.......dd.......', '..ssssssssssss..', '.swwwwwwwwwwwws.',
+      '.sw' + v[0] + 'ws.', 'dsw' + v[1] + 'wsd', 'dsw' + v[2] + 'wsd', '.sw' + v[3] + 'ws.',
+      '.swwwwwwwwwwwws.', '..ssssssssssss..'];
+    // Runs of one colour become one rect; eyes and the antenna go in groups that animate.
+    const groups = {};
+    rows.forEach((row, y) => row.replace(/(.)\1*/g, (run, ch, x) => {
+      if (ch === '.') return run;
+      const key = /[1-6]/.test(ch) ? ch : ch === 'E' || ch === 'A' ? ch : 'base';
+      const fill = BOLT_INK[ch] || BOLT_INK.E;
+      (groups[key] ||= []).push(`<rect x="${x}" y="${y}" width="${run.length}" height="1" fill="${fill}"/>`);
+      return run;
+    }));
+    const g = Object.entries(groups).map(([k, r]) => (k === 'base' ? r.join('') : `<g class="${BOLT_CLS[k]}">${r.join('')}</g>`));
+    return `<svg viewBox="0 0 16 10" shape-rendering="crispEdges">${g.join('')}</svg>`;
+  };
+
+  const bot = h('span', { className: 'bolt' });
+  bot.setAttribute('aria-hidden', 'true');
+  let botTimer = 0;
+  function botFace(face, then) {
+    clearTimeout(botTimer);
+    if (bot.dataset.face !== face) { bot.dataset.face = face; bot.innerHTML = boltSVG(face); }
+    if (then) botTimer = setTimeout(() => botFace('idle'), then);
+  }
+  function botTo(line) {
+    bot.parentElement?.classList.remove('has-bot');
+    line.classList.add('has-bot');
+    line.prepend(bot);
+  }
+  botFace('idle');
+  botTo($('#log .md-h'));
+
   log.addEventListener('click', (e) => {
     if (!e.target.matches('[data-ask]')) return;
     $('#q').value = e.target.textContent;
@@ -544,7 +594,10 @@
     say('you', q);
     talk.push({ role: 'user', content: q });
     const line = say('me', '');
-    line.append(h('span', { className: 'ai-think', role: 'status', textContent: 'Thinking' }));
+    const body = h('span', {}, h('span', { className: 'ai-think', role: 'status', textContent: 'Thinking' }));
+    line.append(body);
+    botTo(line);
+    botFace('think');
     const caret = h('span', { className: 'ai-caret is-streaming', 'aria-hidden': 'true' });
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let text = '';
@@ -559,13 +612,13 @@
         const step = reduced ? text.length : Math.max(2, Math.ceil((text.length - shown) / 14));
         shown = Math.min(text.length, shown + step);
         const partial = !streamDone || shown < text.length;
-        rich(line, partial ? cleanPartial(text.slice(0, shown), text) : text, caret);
+        rich(body, partial ? cleanPartial(text.slice(0, shown), text) : text, caret);
         log.scrollTop = log.scrollHeight;
       }
       if (streamDone && shown >= text.length) {
         clearInterval(timer);
         timer = null;
-        rich(line, text, caret);
+        rich(body, text, caret);
         caret.classList.remove('is-streaming');
         finishReveal();
       }
@@ -586,6 +639,7 @@
           try { text += JSON.parse(l.slice(5)).choices?.[0]?.delta?.content || ''; } catch { /* not ours */ }
         }
         if (text && !timer) {
+          botFace('talk');
           stepReveal();
           if (!streamDone || shown < text.length) timer = setInterval(stepReveal, 10);
         }
@@ -595,22 +649,24 @@
       streamDone = true;
       if (timer) await revealed;
       else {
-        rich(line, text, caret);
+        rich(body, text, caret);
         caret.classList.remove('is-streaming');
       }
       talk.push({ role: 'assistant', content: text });
+      botFace('happy', 1800);
     } catch (err) {
       if (timer) { clearInterval(timer); timer = null; }
       console.error('[chat]', err);
+      botFace('error', 6000);
       if (text) {
-        rich(line, text);
+        rich(body, text);
         talk.push({ role: 'assistant', content: text });
       } else {
         talk.pop();
-        rich(line, err.status === 429
+        rich(body, err.status === 429
           ? 'Too many questions at once. Give it a minute and try again.'
           : 'The chat isn’t answering right now. Try again in a bit, or [message me on LinkedIn](https://www.linkedin.com/in/lukevz/).');
-        line.className = 'sys';
+        line.classList.replace('me', 'sys');
       }
     }
     send.disabled = false;

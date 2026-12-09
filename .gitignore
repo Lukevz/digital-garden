@@ -27,3 +27,7 @@ npm-debug.log*
 # Environment files
 .env
 .env.local
+
+# Local MLX LoRA training artifacts & raw transcripts
+build/lora/
+content/transcripts/

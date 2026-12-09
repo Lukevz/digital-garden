@@ -101,8 +101,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .card-scroll::-webkit-scrollbar{display:none}
 .stage{position:relative;max-width:76rem;margin:0 auto;padding:3.2rem 2.2rem 4rem}
 .card-foot{position:absolute;inset:auto 0 0;height:2.8rem;display:flex;align-items:center;justify-content:space-between;padding:0 2.2rem;font:700 1rem var(--label);letter-spacing:.24em;color:var(--dim)}
-.hint{height:100%;color:var(--soft);letter-spacing:inherit}
+.hint{height:100%;color:var(--soft);letter-spacing:inherit;transition:opacity .2s,color .2s}
 .hint:hover{color:var(--hi)}
+.card:not([data-pos="0"]) .hint{opacity:0;visibility:hidden;pointer-events:none}
 .bob{display:inline-block;animation:bob 1.8s ease-in-out infinite}
 @keyframes bob{50%{translate:0 .4rem}}
 
@@ -150,6 +151,22 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 @keyframes ai-shine{0%,18%{background-position:100% 0}82%,100%{background-position:0% 0}}
 .log .ai-caret{display:inline-block;width:.7rem;height:1.45rem;margin-left:.2rem;vertical-align:-.25rem;background:var(--sage);animation:blink 1s step-end infinite}
 .log .ai-caret.is-streaming{animation:none;opacity:1}
+/* Bolt Jr, the chat's mascot (js/deck.js, "Bolt Jr"): one SVG that sits in the line-number
+   gutter of whichever line is talking, its visor showing the chat's state. */
+.log p.has-bot::before{visibility:hidden}
+.bolt{position:absolute;left:.7rem;top:-.15rem;width:3.84rem;height:2.4rem;pointer-events:none}
+.bolt svg{display:block;width:100%;height:100%;overflow:visible}
+.bolt .eye{transform-box:fill-box;transform-origin:center;animation:bolt-blink 4.2s infinite}
+.bolt .lt{animation:bolt-pulse 2.4s ease-in-out infinite}
+.bolt .dot{animation:bolt-fade 1.2s ease-in-out infinite}.bolt .d2{animation-delay:.2s}.bolt .d3{animation-delay:.4s}
+.bolt .eq{animation:bolt-fade .5s steps(2) infinite}.bolt .q2{animation-delay:.17s}.bolt .q3{animation-delay:.34s}
+.bolt[data-face=happy] svg{animation:bolt-hop .9s cubic-bezier(.3,.7,.4,1) 2}
+.bolt[data-face=error] svg{animation:bolt-jit .3s steps(2) 4}
+@keyframes bolt-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes bolt-pulse{50%{opacity:.35}}
+@keyframes bolt-fade{50%{opacity:.15}}
+@keyframes bolt-hop{40%{translate:0 -.5rem}}
+@keyframes bolt-jit{0%{translate:-.1rem 0}100%{translate:.1rem 0}}
 .ask form{flex:none;display:flex;align-items:center;gap:1.2rem;padding:0 1.2rem 0 2.2rem;border-top:1px solid rgba(255,255,255,.1);transition:border-color .2s}
 .ask form:focus-within{border-color:var(--sage)}
 .ask label{font-weight:700;color:var(--sage)}

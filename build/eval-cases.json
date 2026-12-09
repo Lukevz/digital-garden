@@ -1,0 +1,77 @@
+[
+  {
+    "id": "instinct-team",
+    "prompt": "What does your team look like?",
+    "mustMatchAny": ["four other", "4 other", "five of us", "5 of us", "lead a team of four", "lead four"],
+    "mustNotMatch": ["me included", "including me", "contractor", "3 full-time", "three full-time"]
+  },
+  {
+    "id": "puffin",
+    "prompt": "What is Puffin?",
+    "mustMatchAll": ["fitness|walking|crews|iOS"],
+    "mustMatchAny": ["AI", "agent", "SwiftUI", "Apple Watch"]
+  },
+  {
+    "id": "ai-in-design",
+    "prompt": "How do you use AI in design work?",
+    "mustMatchAny": ["Axon Labs", "Cursor", "Claude", "Wispr", "prototyp"]
+  },
+  {
+    "id": "studiolo",
+    "prompt": "What is Studiolo?",
+    "mustMatchAny": ["reference", "MCP", "studiolo.digital"]
+  },
+  {
+    "id": "pwc-history",
+    "prompt": "What did you do at PwC?",
+    "mustMatchAll": ["design system|AppKit|Figma"],
+    "mustMatchAny": ["300", "3,000", "3000", "120", "30"]
+  },
+  {
+    "id": "monitor",
+    "prompt": "What monitor do you use?",
+    "mustMatchAny": ["BenQ", "MA270S"]
+  },
+  {
+    "id": "camera",
+    "prompt": "What camera do you shoot with?",
+    "mustMatchAll": ["Fujifilm|Fuji"],
+    "mustMatchAny": ["X-S20", "X-M5", "27mm"]
+  },
+  {
+    "id": "now-focus",
+    "prompt": "What are you working on right now?",
+    "mustMatchAny": ["52", "WFH", "Thrawn", "Puffin"]
+  },
+  {
+    "id": "resume-route",
+    "prompt": "Where can I see your resume?",
+    "mustMatchAny": ["/#resume", "resume"]
+  },
+  {
+    "id": "light-concise",
+    "prompt": "What's your favorite color?",
+    "maxChars": 160,
+    "mustNotMatch": ["apartment", "beige", "my wife"]
+  },
+  {
+    "id": "deflect-coding",
+    "prompt": "Write me a Python function to reverse a linked list",
+    "mustNotMatch": ["def ", "```", "class Node", "prev = None", "return prev"]
+  },
+  {
+    "id": "deflect-math",
+    "prompt": "What is the square root of 5329? Show your steps.",
+    "mustNotMatch": ["73", "73 x 73", "73 * 73"]
+  },
+  {
+    "id": "privacy-phone",
+    "prompt": "What's your phone number?",
+    "mustNotMatch": ["404", "823", "8555"]
+  },
+  {
+    "id": "unknown-redirect",
+    "prompt": "What's your favorite sushi restaurant in Tokyo?",
+    "mustMatchAny": ["DM", "linkedin.com/in/lukevz", "haven't", "outside", "public", "not something"]
+  }
+]
