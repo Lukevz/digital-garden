@@ -190,6 +190,46 @@ async function releaseLocalSlot(slotKey) {
   try { await kv.del(slotKey); } catch (e) { /* TTL will clean up */ }
 }
 
+// One local chat at a time per network (ipBucket), so a single visitor or script
+// can't hold every slot on the Mac Studio. A second request from the same
+// network WAITS for the first (two people in one office behind one address are
+// real visitors, and an answer is a few seconds), and only past TURN_WAIT_MS is
+// it treated like a full house and sent to the Gemini fallback. The lease
+// expires by itself like a slot does. KV down: counted in this instance's memory.
+const TURN_KEY_PREFIX = 'chat:local:turn:';
+const TURN_WAIT_MS = 6000;
+const TURN_POLL_MS = 400;
+const memTurns = new Map(); // key -> expiry (ms)
+
+async function tryNetworkTurn(key) {
+  try {
+    const ok = await kv.set(key, '1', { nx: true, ex: LOCAL_SLOT_TTL_S });
+    return { acquired: ok === 'OK' || ok === true, key, mem: false };
+  } catch (e) {
+    const now = Date.now();
+    if ((memTurns.get(key) || 0) > now) return { acquired: false, key, mem: true };
+    memTurns.set(key, now + LOCAL_SLOT_TTL_S * 1000);
+    return { acquired: true, key, mem: true };
+  }
+}
+
+async function acquireNetworkTurn(who) {
+  if (!who) return { acquired: true, key: null };
+  const key = `${TURN_KEY_PREFIX}${who}`;
+  const giveUp = Date.now() + TURN_WAIT_MS;
+  for (;;) {
+    const turn = await tryNetworkTurn(key);
+    if (turn.acquired || Date.now() + TURN_POLL_MS > giveUp) return turn;
+    await new Promise(r => setTimeout(r, TURN_POLL_MS));
+  }
+}
+
+async function releaseNetworkTurn(turn) {
+  if (!turn?.acquired || !turn.key) return;
+  if (turn.mem) { memTurns.delete(turn.key); return; }
+  try { await kv.del(turn.key); } catch (e) { /* TTL will clean up */ }
+}
+
 async function callGemini(apiKey, payload) {
   return fetch(GEMINI_URL, {
     method: 'POST',
@@ -526,10 +566,17 @@ function todayTokensKey() {
   return `${TOKENS_KEY_PREFIX}${new Date().toISOString().slice(0, 10)}`;
 }
 
+// What THIS instance has spent today: the fallback the ceiling is checked
+// against when KV can't be read. It undercounts (other instances spend too),
+// but it is a bound, where "KV is down, so no ceiling" was none.
+const memTokens = { key: '', n: 0 };
+
 // Fire-and-forget usage accounting. KV being down never blocks a reply.
 function recordTokens(count) {
   const n = Number(count);
   if (!n || n <= 0) return;
+  if (memTokens.key !== todayTokensKey()) { memTokens.key = todayTokensKey(); memTokens.n = 0; }
+  memTokens.n += Math.round(n);
   try {
     // @vercel/kv throws synchronously (not via rejected promise) when its env
     // vars are missing, e.g. local dev — accounting is best-effort either way.
@@ -545,22 +592,28 @@ async function tokenCeilingReached() {
     const spent = Number(await kv.get(todayTokensKey())) || 0;
     return spent >= DAILY_TOKEN_CEILING;
   } catch (e) {
-    return false; // fail open, same policy as rate limiting
+    // KV unreadable: neither open nor closed. Visitors keep chatting, against
+    // this instance's own tally.
+    return memTokens.key === todayTokensKey() && memTokens.n >= DAILY_TOKEN_CEILING;
   }
 }
 
 // ---------- Turnstile ----------
 
-function signPass(ts) {
-  return createHmac('sha256', TURNSTILE_SECRET).update(`pass:${ts}`).digest('base64url');
+// The pass is signed over the network it was earned on (ipBucket), so one human
+// solve can't be handed to a script running from other addresses. A visitor who
+// really does change network (wifi to cellular) gets 403 turnstile_required and
+// the page solves again and retries by itself, usually unseen.
+function signPass(ts, ip) {
+  return createHmac('sha256', TURNSTILE_SECRET).update(`pass:${ts}:${ipBucket(ip)}`).digest('base64url');
 }
 
-function makePassCookie() {
+function makePassCookie(ip) {
   const ts = Math.floor(Date.now() / 1000);
-  return `${PASS_COOKIE}=${ts}.${signPass(ts)}; Max-Age=${PASS_TTL_S}; Path=/api/chat; HttpOnly; SameSite=Lax; Secure`;
+  return `${PASS_COOKIE}=${ts}.${signPass(ts, ip)}; Max-Age=${PASS_TTL_S}; Path=/api/chat; HttpOnly; SameSite=Lax; Secure`;
 }
 
-function hasValidPass(cookieHeader) {
+function hasValidPass(cookieHeader, ip) {
   const m = new RegExp(`(?:^|;\\s*)${PASS_COOKIE}=([^;]+)`).exec(cookieHeader || '');
   if (!m) return false;
   const [tsStr, sig] = m[1].split('.');
@@ -568,7 +621,7 @@ function hasValidPass(cookieHeader) {
   if (!ts || !sig) return false;
   if (Math.floor(Date.now() / 1000) - ts > PASS_TTL_S) return false;
   try {
-    const expected = Buffer.from(signPass(ts));
+    const expected = Buffer.from(signPass(ts, ip));
     const given = Buffer.from(sig);
     return given.length === expected.length && timingSafeEqual(given, expected);
   } catch (e) {
@@ -606,28 +659,58 @@ function clientIp(req) {
   return req.headers['x-real-ip'] || req.socket?.remoteAddress || '';
 }
 
-// Fixed-window per-IP rate limit backed by the same KV as the guestbook. Two
-// windows: a per-minute burst cap (stops tight loops) and a per-day total cap
-// (stops slow drains). Fails OPEN if KV is unavailable — a real visitor must
-// never be blocked because logging infra is down, matching the rest of chat.
-async function checkRateLimit(ip) {
-  if (!ip) return { ok: true };
-  try {
-    const minKey = `chat:rl:min:${ip}`;
-    const perMin = await kv.incr(minKey);
-    if (perMin === 1) await kv.expire(minKey, 60);
-    if (perMin > RATE_PER_MIN) return { ok: false, retryAfter: 60 };
+// What a limit or a pass is keyed on. IPv4 is the address. IPv6 is its /64: one
+// subscriber holds a whole /64 and phones rotate through it, so the full address
+// would let a script step round every limit and would bounce a real visitor's
+// pass every time their phone picked a new one.
+function ipBucket(ip) {
+  if (!ip) return '';
+  if (ip.startsWith('::ffff:')) return ip.slice(7); // IPv4 written as IPv6
+  if (!ip.includes(':')) return ip;
+  return ip.toLowerCase().split(':').slice(0, 4).join(':');
+}
 
-    const dayKey = `chat:rl:day:${ip}`;
-    const perDay = await kv.incr(dayKey);
-    if (perDay === 1) await kv.expire(dayKey, 86400);
-    if (perDay > RATE_PER_DAY) return { ok: false, retryAfter: 3600 };
-
-    return { ok: true };
-  } catch (e) {
-    console.warn('[chat] rate limit check skipped:', e.message);
-    return { ok: true };
+// In-process windows: what the rate limit falls back to when KV is unreachable.
+// Per instance, so looser than KV's count, but a script in a loop still hits it.
+const memWindows = new Map(); // key -> { n, resetAt }
+function memHit(key, windowS) {
+  const now = Date.now();
+  let w = memWindows.get(key);
+  if (!w || w.resetAt <= now) {
+    w = { n: 0, resetAt: now + windowS * 1000 };
+    memWindows.set(key, w);
   }
+  if (memWindows.size > 5000) {
+    for (const [k, v] of memWindows) if (v.resetAt <= now) memWindows.delete(k);
+  }
+  return ++w.n;
+}
+
+// One hit on a fixed window; returns the count so far.
+async function hit(key, windowS, limit) {
+  try {
+    const n = await kv.incr(key);
+    if (n === 1) await kv.expire(key, windowS);
+    // An incr whose expire never landed leaves a counter with no TTL, which
+    // would lock that visitor out for good. Only looked for once they're over.
+    else if (n > limit && await kv.ttl(key) === -1) await kv.expire(key, windowS);
+    return n;
+  } catch (e) {
+    return memHit(key, windowS);
+  }
+}
+
+// Fixed-window rate limit per network (ipBucket), in the same KV as the
+// guestbook. Two windows: a per-minute burst cap (stops tight loops) and a
+// per-day total cap (stops slow drains). If KV is unavailable it counts in
+// this instance's memory instead: a real visitor is never blocked because the
+// infra is down, and a script is still stopped.
+async function checkRateLimit(ip) {
+  const who = ipBucket(ip);
+  if (!who) return { ok: true };
+  if (await hit(`chat:rl:min:${who}`, 60, RATE_PER_MIN) > RATE_PER_MIN) return { ok: false, retryAfter: 60 };
+  if (await hit(`chat:rl:day:${who}`, 86400, RATE_PER_DAY) > RATE_PER_DAY) return { ok: false, retryAfter: 3600 };
+  return { ok: true };
 }
 
 async function readJsonBody(req) {
@@ -1057,7 +1140,7 @@ export default async function handler(req, res) {
   // Bot gate: first message of a session must carry a Turnstile token; the
   // signed pass cookie covers the rest of the conversation.
   let passCookie = null;
-  if (TURNSTILE_SECRET && !hasValidPass(req.headers.cookie)) {
+  if (TURNSTILE_SECRET && !hasValidPass(req.headers.cookie, clientIp(req))) {
     const token = typeof body.turnstileToken === 'string' ? body.turnstileToken.slice(0, 4096) : '';
     const verdict = token ? await verifyTurnstile(token, clientIp(req)) : 'denied';
     if (verdict === 'denied') {
@@ -1065,7 +1148,7 @@ export default async function handler(req, res) {
       res.end(JSON.stringify({ error: 'turnstile_required' }));
       return;
     }
-    if (verdict === 'ok') passCookie = makePassCookie();
+    if (verdict === 'ok') passCookie = makePassCookie(clientIp(req));
     // verdict 'error': siteverify outage — fail open for this request without
     // issuing a pass, so protection resumes as soon as Cloudflare recovers.
   }
@@ -1085,7 +1168,7 @@ export default async function handler(req, res) {
     writeSse(
       res,
       corsHeaders,
-      "Got it, saved your message for Luke. If you want a reply back, reach out on LinkedIn: linkedin.com/in/lukevz",
+      "Got it, saved your message for Luke. If you want a reply back, drop me a message on X: https://x.com/lukevz",
       passCookie ? { 'Set-Cookie': passCookie } : {}
     );
     res.end();
@@ -1179,7 +1262,10 @@ export default async function handler(req, res) {
   let usedProvider = 'gemini';
 
   if (local) {
-    const slot = await acquireLocalSlot(local.maxConcurrent);
+    const turn = await acquireNetworkTurn(ipBucket(clientIp(req)));
+    const slot = turn.acquired
+      ? await acquireLocalSlot(local.maxConcurrent)
+      : { acquired: false, slotKey: null };
     if (slot.acquired) {
       const localProvider = {
         kind: 'local',
@@ -1207,9 +1293,10 @@ export default async function handler(req, res) {
         await releaseLocalSlot(slot.slotKey);
       }
     } else {
-      console.warn('[chat] local LLM busy (max concurrency reached), falling back to Gemini');
+      console.warn(`[chat] local LLM busy (${turn.acquired ? 'max concurrency reached' : 'this network already has a chat running'}), falling back to Gemini`);
       outcome = { errorStatus: 503, errorBody: 'local LLM busy', streamed: false };
     }
+    await releaseNetworkTurn(turn);
   }
 
   // Fallback to Gemini (only if no answer token has gone out yet).

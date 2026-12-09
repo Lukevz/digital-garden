@@ -1437,7 +1437,7 @@
         } else {
           offlineMode = true;
           q$.placeholder = 'leave a message for Luke...';
-          rich(body, 'My personal AI server is down right now, so I can’t reply live. You can leave a message for me here, or [reach out on LinkedIn](https://www.linkedin.com/in/lukevz/).');
+          rich(body, 'My personal AI server is down right now, but you can [drop me a message on X](https://x.com/lukevz) or leave a note here.');
         }
         line.classList.replace('me', 'sys');
       }
