@@ -885,10 +885,17 @@
   addEventListener('hashchange', () => route());
 
   /* ---- Mobile sticky header + hamburger menu ---- */
+  const mHead = $('.m-head');
   const burger = $('#m-burger');
   const mMenu = $('#m-menu');
   const mLogo = $('.m-logo');
+  const heroLogo = $('.card--hero .mono-mark');
   let menuTimer = 0;
+  if (mHead && heroLogo) {
+    new IntersectionObserver(([entry]) => {
+      mHead.classList.toggle('is-stuck', flat.matches && !entry.isIntersecting && entry.boundingClientRect.top < 0);
+    }, { threshold: 0 }).observe(heroLogo);
+  }
   function openMenu() {
     if (!mMenu || !flat.matches) return;
     clearTimeout(menuTimer);
