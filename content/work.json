@@ -4,112 +4,285 @@
     "crumb": "AXON LABS",
     "eyebrow": "INSTINCT SCIENCE / AXON LABS",
     "headline": "How four designers kept up with 75 engineers",
+    "lede": "A Next.js and Vercel prototyping environment built on our design tokens—compressing iteration cycles from weeks to hours and reclaiming time for product strategy.",
     "rows": [
       [
         "ROLE",
         "Manager, Product Design"
       ],
       [
-        "TEAM",
-        "4 senior designers supporting about 75 engineers (19:1)"
+        "TEAM & RATIO",
+        "4 designers supporting ~75 engineers (19:1)"
       ],
       [
         "STACK",
         "Next.js, Vercel, MUI, Cursor, Claude Code, FigJam"
       ],
       [
-        "SCOPE",
-        "Axon Labs, a code-based prototyping environment for the design team"
+        "OUTCOME",
+        "50–100 Next.js/Vercel prototypes · Daily team adoption · Weeks → Hours"
       ]
     ],
-    "problem": "Engineering adopted Cursor and Claude Code and shipped faster than design could specify. Four designers spent weeks on high-fidelity Figma screens that drifted before engineering built them.",
+    "problem": "Engineering adopted Cursor and Claude Code and began shipping faster than design could specify. During a multi-location rollout and UI refresh, high-fidelity Figma screens drifted before engineering could build them—turning updates into pure rework while PMs and engineers just wanted one URL to click through end to end.",
+    "visual": {
+      "type": "axon-labs-flow",
+      "label": "3-SURFACE WORKFLOW",
+      "caption": "FigJam settles the logic; Axon Labs proves it in real MUI code; engineering inspects live tokens."
+    },
     "decisions": [
-      "Meet engineering on their terms. Axon Labs is a Next.js repo on Vercel, with our Figma tokens rebuilt into a Material UI theme.",
-      "Skip the off-the-shelf tools. Figma Make and Lovable are session-based, and our product is product-based.",
-      "Start in FigJam, then prove it in code. The prototype visualizes an agreement that already exists instead of being the thing people argue over."
+      {
+        "title": "Meet engineering on their terms",
+        "body": "Built Axon Labs as a Next.js repo on Vercel, rebuilding our Figma tokens into a Material UI theme. Every feature branch gets a live preview URL, so designers branch, rebase, and share clickable proof like engineers."
+      },
+      {
+        "title": "Skip session-based AI tools",
+        "body": "Figma Make hit a context wall around 100 prompts (I pushed one project past 230) and Lovable hit similar ceilings. Those tools are session-based; a clinical EMR is product-based and needs persistent shared context."
+      },
+      {
+        "title": "Start in FigJam, then prove in code",
+        "body": "User flows and decision trees stay in FigJam so stakeholders align on logic before debating pixels. Once agreed, Axon Labs visualizes a decision that already exists instead of becoming the thing people argue over."
+      }
     ],
     "metric": "Weeks → Hours",
     "outcomes": [
-      "All four designers work in it, a couple of hours daily",
-      "Iteration down from days or weeks to minutes or hours",
-      "More time for flows and problem framing",
-      "CPTO backing: strategy framework and clickable artifact"
+      "All four designers work in Axon Labs daily, shipping 50–100 Next.js/Vercel prototypes",
+      "Iteration dropped from days or weeks to minutes or hours; engineers inspect live MUI tokens directly",
+      "Reclaimed hours for whiteboarding, user flows, and problem-framing previously lost to Figma redlining",
+      "Open CPTO backing: delivers both the strategic framework and the clickable artifact without forcing a tradeoff"
     ],
-    "hind": "The tooling isn’t the hard part. Prototyping in code speeds iteration and fragments your source of truth, and only a designer who shepherds the project keeps it honest."
+    "hind": "Tooling isn’t the hard part. Prototyping in code accelerates iteration while fragmenting your source of truth across FigJam, Figma, and Labs. The workflow only stays honest when a designer actively shepherds the project from problem to handoff."
   },
   "pwc-design-system": {
     "tag": "CASE 02",
     "crumb": "APPKIT · PWC",
     "eyebrow": "PWC / APPKIT",
     "headline": "Designing a system that scaled beyond its tools",
+    "lede": "Over four years, turned a Sketch library into global infrastructure across 40+ territories—through a 120+ designer Figma migration, shared patterns, playbooks, and early AI ops.",
     "rows": [
       [
         "ROLE",
-        "Senior Designer to Design System Manager"
+        "Senior Designer → Design System Manager"
       ],
       [
         "TEAM",
-        "Co-led a ~30-person design and engineering team, with 3 direct reports"
+        "Co-led a ~30-person design & eng org · 3 direct reports"
+      ],
+      [
+        "SCALE",
+        "120+ designers · 300+ product teams (3,000+ products) · 40+ territories"
       ],
       [
         "TIMELINE",
-        "2021 to 2025"
+        "2021 – 2025"
+      ]
+    ],
+    "problem": "A fragmented stack of Sketch, Abstract, InVision, and Zeplin cost designers ~3.5 hours a week in versioning conflicts and lost work. Beneath the tooling tax was a governance problem: a 30-person central team cannot police thousands of products without becoming its own bottleneck.",
+    "visual": {
+      "type": "pwc-architecture",
+      "label": "CONSOLIDATION & GOVERNANCE",
+      "caption": "Collapsed four tools into Figma, then scaled reach through playbooks, Champions, and token-level accessibility."
+    },
+    "decisions": [
+      {
+        "title": "Lead the 120+ designer Figma migration",
+        "body": "Built the business case before any org mandate, rebuilt most of the v4 system in Figma myself, led a pilot product, and ran weekly office hours for six months until channel questions dropped to near zero."
+      },
+      {
+        "title": "Scale through patterns, playbooks & Champions",
+        "body": "Fielded 86+ requests and launched 12 configurable patterns (tables, filters, Dashboard Builder), wrote 30–40 single-page SOPs, built a Champions network, and shipped 5 custom GPTs saving managers up to 30% a week."
+      },
+      {
+        "title": "Solve glass morphism accessibility at the token level",
+        "body": "When Global Brand introduced layered glass morphism, I partnered on a variable architecture for opacity plus a dedicated high-contrast mode for light and dark themes—so teams adopted it without re-litigating contrast."
+      }
+    ],
+    "metric": "300+ teams",
+    "outcomes": [
+      "Retired Sketch, Abstract, and InVision across 120+ designers—cutting ~3.5 hrs/week of versioning overhead each",
+      "86+ pattern requests fielded and 12 shared patterns shipped with accessibility specs and React handoff",
+      "30–40 single-page SOP playbooks and a Champions network scaled governance without adding headcount",
+      "“Luke provided the spark this effort needed.” — Jamie Sutton, Senior Manager, PwC"
+    ],
+    "hind": "The community Marketplace is the one call I’d change. We wrapped it in manual review and recreated the bottleneck it was meant to bypass. Next time: anyone contributes, nothing is pre-verified, and verification is earned through adoption.",
+    "galleries": [
+      {
+        "kicker": "01 / MOVING 120+ DESIGNERS TO FIGMA",
+        "title": "Migration tracking & foundational prep",
+        "items": [
+          {
+            "src": "/images/appkit/appkit-asset-tracker.png",
+            "alt": "AppKit Figma migration progress tracker spreadsheet",
+            "w": 1810,
+            "h": 959,
+            "caption": "Tracked 30+ components from Sketch import through v4 parity, auto-layout, and variant rebuilds."
+          },
+          {
+            "src": "/images/appkit/appkit-prep-sheet.png",
+            "alt": "AppKit icons, color ramps, and responsive layout grid prep sheet",
+            "w": 1660,
+            "h": 440,
+            "caption": "Audited icons, semantic color ramps, and responsive grids before scaling library adoption."
+          }
+        ]
+      },
+      {
+        "kicker": "02 / THE PATTERNS INITIATIVE & TEAM PLAYBOOKS",
+        "title": "Governance templates, SDLC tracking & modular builder",
+        "items": [
+          {
+            "src": "/images/appkit/appkit-doc-template.png",
+            "alt": "AppKit pattern statuses, design capacity, and documentation template",
+            "w": 1669,
+            "h": 753,
+            "caption": "Standardized pattern specs, accessibility checklists, and team capacity across 86+ requests."
+          },
+          {
+            "src": "/images/appkit/appkit-sdlc-tracker.png",
+            "alt": "AppKit end-to-end SDLC pattern request lifecycle tracker",
+            "w": 1769,
+            "h": 917,
+            "caption": "Governed every pattern end-to-end—from intake and accessibility sign-off to live React handoff."
+          },
+          {
+            "src": "/images/appkit/appkit-dashboard-builder.gif",
+            "alt": "AppKit modular Dashboard Builder in Figma",
+            "w": 800,
+            "h": 645,
+            "caption": "Modular Figma Dashboard Builder let teams swap custom blocks without detaching from the library."
+          }
+        ]
+      },
+      {
+        "kicker": "03 / EARLY AI OPS",
+        "title": "Custom GPTs automating design-ops overhead",
+        "items": [
+          {
+            "src": "/images/appkit/appkit-gpt-task-builder.png",
+            "alt": "Task Builder custom GPT structuring delegation briefs",
+            "w": 1504,
+            "h": 744,
+            "caption": "Turned rough prompts and voice notes into structured delegation briefs (Summary, Context, Instructions)."
+          },
+          {
+            "src": "/images/appkit/appkit-gpt-release-notes.png",
+            "alt": "Release Notes Generator custom GPT formatting changelogs",
+            "w": 1504,
+            "h": 744,
+            "caption": "Converted raw multi-framework changelogs into user-facing release notes in minutes."
+          }
+        ]
+      }
+    ]
+  },
+  "axon-system": {
+    "soon": true,
+    "tag": "CASE 03",
+    "crumb": "AXON SYSTEM",
+    "eyebrow": "INSTINCT SCIENCE / AXON SYSTEM",
+    "headline": "Scaling design leverage across a 1M+ LOC codebase",
+    "lede": "Consolidated legacy clinical UI into an MUI-based design system—paired with an adoption dashboard, prioritization tiering, and AI tooling for both engineers and coding agents.",
+    "rows": [
+      [
+        "ROLE",
+        "Manager, Product Design"
       ],
       [
         "SCOPE",
-        "120+ designers, 300+ product teams (3,000+ products), 40+ territories"
+        "1M+ LOC legacy codebase · 57-hospital multi-location rollout"
+      ],
+      [
+        "LEVERAGE",
+        "3 designers + 1 contractor supporting 65+ engineers · 5–10 PRs/week"
+      ],
+      [
+        "AI TOOLING",
+        "Ask Axon + Claude Skills for engineers & coding agents"
       ]
     ],
-    "problem": "A stack of Sketch, Abstract, InVision and Zeplin cost designers about 3.5 hours a week, and a 30-person team cannot govern thousands of products. Whatever we shipped had to scale on its own.",
+    "problem": "Instinct’s clinical platform spanned over a million lines of legacy code across 57 hospitals and high-stakes tools (ER drug calculators, NSAID toxicity, CRI, IRIS staging). With a 20:1 engineer-to-designer ratio, ad-hoc reviews couldn’t scale—and engineers and coding agents needed shared system context to ship compliant UI.",
+    "visual": {
+      "type": "axon-adoption",
+      "label": "ADOPTION & AI TOOLING",
+      "caption": "0% → 57% adoption tracked via a 4-library dashboard, paired with Ask Axon and Claude Skills."
+    },
     "decisions": [
-      "Move 120+ designers to Figma. I built the business case, rebuilt most of the system there, and ran weekly office hours for six months.",
-      "Hand control to the people closest to the work: shared patterns, a community Marketplace, and a Champions network.",
-      "Solve accessibility at the system level. A variable architecture and a high-contrast mode made the glass morphism refresh adoptable."
+      {
+        "title": "Build tokens-first on MUI, not from scratch",
+        "body": "Most companies don’t need a bespoke component library from zero. Starting with a clean token layer on Material UI gave us a solid foundation without sacrificing quality or performance."
+      },
+      {
+        "title": "Make adoption visible with a 4-library dashboard",
+        "body": "Built a 4-library adoption dashboard to track migration progress across the codebase—paired with a prioritization tiering framework for 3 designers + 1 contractor supporting 65+ engineers."
+      },
+      {
+        "title": "Ship AI tooling and stay in the codebase",
+        "body": "Built Ask Axon and Claude Skills so engineers and coding agents pull compliant Axon components and tokens—while personally shipping 5–10 production PRs a week alongside managing the team."
+      }
     ],
-    "metric": "300+",
+    "metric": "0% → 57%",
     "outcomes": [
-      "Product teams relying on the system",
-      "Four tools into Figma, ~3.5 hrs/week saved each",
-      "86+ pattern requests fielded, 12 patterns launched",
-      "Five custom GPTs saved managers up to 30% a week"
+      "Grew Axon design system adoption from 0% to 57% across a 1M+ LOC legacy codebase",
+      "Grounded in a 57-hospital multi-location rollout and clinical calculators (ER drugs, NSAID toxicity, CRI, IRIS staging)",
+      "4-library adoption dashboard made migration progress visible across design, engineering, and leadership",
+      "Ask Axon + Claude Skills and prioritization tiering scaled a 4-person design team across 65+ engineers"
     ],
-    "hind": "The Marketplace is the call I’d change. I wrapped it in too much review and recreated the bottleneck. Next time: anyone contributes, and verification is earned through adoption."
+    "hind": "Starting tokens-first gave the rest of the system something solid to stand on, and pairing adoption telemetry with Ask Axon and Claude Skills turned the design system into working infrastructure for both engineers and coding agents."
   },
   "puffin": {
     "tag": "CASE 04",
     "crumb": "PUFFIN’",
     "eyebrow": "PUFFIN’ / 2026",
     "headline": "Shipping a live App Store product in 2–4 hours a week",
+    "lede": "A native iPhone and Apple Watch social walking companion designed, architected, and shipped solo using a multi-agent AI development workflow.",
+    "link": {
+      "label": "STARTPUFFIN.COM ↗",
+      "href": "https://startpuffin.com"
+    },
     "rows": [
       [
         "ROLE",
-        "Solo designer and builder"
+        "Solo Designer & Builder"
       ],
       [
         "TEAM",
-        "No human engineers. Claude, ChatGPT, Gemini and Grok CLIs"
+        "No human engineers · Claude, ChatGPT, Gemini & Grok CLIs"
       ],
       [
-        "TIME",
-        "Two to four hours a week"
+        "CADENCE",
+        "2–4 hours/week"
       ],
       [
         "STACK",
-        "SwiftUI, Apple Watch, Supabase"
+        "SwiftUI, Apple Watch, Supabase, Git Worktrees"
       ]
     ],
-    "problem": "Fitness apps run on guilt, streaks and dense dashboards. I wanted a low-pressure walking companion, closer to Baymax than a performance tracker, without hiring an engineer or spending months learning SwiftUI.",
+    "problem": "Fitness apps run on guilt, streaks, and dense dashboards. I wanted a low-pressure walking companion—closer to Baymax than a performance tracker—built around crews and story-driven challenges, without hiring an engineer or spending months learning SwiftUI.",
+    "visual": {
+      "type": "puffin-pipeline",
+      "label": "MULTI-AGENT PIPELINE",
+      "caption": "Spec-first constraints fan out to isolated git worktrees and cross-model diff review before shipping."
+    },
     "decisions": [
-      "Run agents like an engineering org. Isolated git worktrees, parallel branches, and spec-first work: my job is constraints and state transitions.",
-      "Never let one model grade its own homework. Diffs route across Claude, ChatGPT, Gemini and Grok, which kills single-model sycophancy.",
-      "Kill the working branch. Static 2D avatar layers would not scale to merch, so I pivoted to a declarative 3D architecture."
+      {
+        "title": "Run agents like an engineering org",
+        "body": "Isolated git worktrees, parallel branches, and spec-first work: my job is defining constraints and state transitions rather than writing boilerplate Swift."
+      },
+      {
+        "title": "Never let one model grade its own homework",
+        "body": "Diffs route across Claude, ChatGPT, Gemini, and Grok CLIs—catching blind spots and killing single-model sycophancy."
+      },
+      {
+        "title": "Kill the working 2D branch",
+        "body": "Static 2D avatar layers wouldn’t scale to future merch, so I pivoted to a declarative 3D architecture—keeping the system extensible as the app grows."
+      }
     ],
     "metric": "Live",
     "outcomes": [
-      "Free on the iOS App Store, iPhone and Apple Watch",
-      "Continuous shipping via a headless agent pipeline",
-      "About 10 users as of November"
+      "Free on the iOS App Store for iPhone and Apple Watch with a live Supabase backend",
+      "Continuous shipping in 2–4 hours/week via a multi-agent workflow",
+      "About 10 users as of November",
+      "Gave me firsthand intuition for where coding agents silently drift in production"
     ],
-    "hind": "With no human reading every line, the bottleneck moves from generation to verification. Building Puffin gave me firsthand intuition for where agents silently drift."
+    "hind": "With no human reading every line, the bottleneck moves from generation to verification. Building Puffin’ gave me firsthand intuition for where agents silently drift."
   }
 }

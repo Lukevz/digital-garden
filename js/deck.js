@@ -305,19 +305,6 @@
     if (qt) return showQuote(+qt.dataset.quoteTab);
     const qs = e.target.closest('[data-quote-step]');
     if (qs) return showQuote(quoteIdx + +qs.dataset.quoteStep);
-    const tab = e.target.closest('[data-ed-tab]');
-    if (tab) {
-      const ed = tab.closest('.editor');
-      $$('[data-ed-tab]', ed).forEach((t) => {
-        const on = t === tab;
-        t.setAttribute('aria-selected', on ? 'true' : 'false');
-        const panel = $('#' + t.getAttribute('aria-controls'));
-        if (panel) panel.hidden = !on;
-      });
-      const title = $('#ed-title');
-      if (title) title.textContent = `luke-van-zyl — ${tab.textContent.trim()}`;
-      return;
-    }
     const b = e.target.closest('[data-go]');
     if (b) {
       const to = b.dataset.go;
@@ -416,22 +403,24 @@
   const world = $('#world');
   const view = $('#view');
   // What the camera frames at each step, in rem on the board: x, y, w, h, fill.
+  const BOARD = { w: 284, h: 86 };
   const STEPS = [
-    ['OVERVIEW', 0, 0, 276, 76, 1],
-    ['SUMMARY', 12, 8, 52, 60, 0.88],
-    ['PROBLEM', 76, 8, 56, 60, 0.88],
-    ['DECISIONS', 144, 8, 52, 60, 0.88],
-    ['OUTCOME', 208, 8, 56, 60, 0.88],
+    ['OVERVIEW', 0, 0, BOARD.w, BOARD.h, 1],
+    ['SUMMARY', 12, 8, 54, 70, 0.88],
+    ['PROBLEM', 78, 8, 58, 70, 0.88],
+    ['DECISIONS', 148, 8, 54, 70, 0.88],
+    ['OUTCOME', 214, 8, 58, 70, 0.88],
+    ['ARTIFACTS', 12, 84, 260, 74, 0.92],
   ];
-  const ANCHOR = ['.sum', '.sum', '.prob', '.dec', '.out'];
+  const ANCHOR = ['.sum', '.sum', '.prob', '.dec', '.out', '.gal'];
   let step = 0;
   /* The sidebar, Figma's pages and layers: PAGES are the steps; LAYERS are the panels on
      the current page (all of them on Overview) and, on the others, what's inside each panel.
      A layer zooms the camera to its element and outlines it; hovering one highlights it.
      Narrower than the desk only the pages show, as a bar along the bottom. */
   const title = (t) => t.charAt(0) + t.slice(1).toLowerCase();
-  const ON_PAGE = [['.panel'], ['.sum'], ['.prob', '.ba'], ['.dec'], ['.out', '.hind']];
-  const PANEL_NAME = { sum: 'Summary', prob: 'The problem', ba: 'Before / after', out: 'The outcome', hind: 'In hindsight' };
+  const ON_PAGE = [['.panel'], ['.sum'], ['.prob', '.viz'], ['.dec'], ['.out', '.hind'], ['.gal']];
+  const PANEL_NAME = { sum: 'Summary', prob: 'The problem', out: 'The outcome', hind: 'In hindsight', gal: 'Artifacts' };
   const ICON = {
     frame: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1.5v13M11 1.5v13M1.5 5h13M1.5 11h13"/></svg>',
     text: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10M8 3.5v9.5"/></svg>',
@@ -467,12 +456,18 @@
     const rows = [];
     $$(ON_PAGE[step].join(','), world).forEach((pn) => {
       const kind = [...pn.classList].find((c) => c !== 'panel');
-      const name = PANEL_NAME[kind] || title($('h3', pn)?.textContent || kind);
+      const name = kind === 'gal'
+        ? ($('h4', pn)?.textContent || title($('h3', pn)?.textContent || 'Artifacts'))
+        : (PANEL_NAME[kind] || title($('h3', pn)?.textContent || kind));
       rows.push(layerRow(pn, name, 'frame', 0));
       if (step === 0) return;
-      $$(':scope > h2, :scope > p, :scope > dl > div, :scope > strong, :scope > ul > li, :scope > .ba-before, :scope > .ba-after', pn).forEach((c) => {
-        const box = c.matches('.ba-before, .ba-after');
-        const nm = c.matches('dl > div') ? title($('dt', c).textContent) : box ? (c.matches('.ba-before') ? 'Before' : 'After') : c.textContent;
+      $$(':scope > h2, :scope > h4, :scope > p, :scope > dl > div, :scope > strong, :scope > ul > li, :scope > .viz-part, :scope > .case-ext, :scope > .gal-grid > .media-fig', pn).forEach((c) => {
+        const box = c.matches('.viz-part, .media-fig');
+        const nm = c.matches('dl > div')
+          ? title($('dt', c).textContent)
+          : box
+            ? (c.dataset.layer || $('figcaption', c)?.textContent || 'Visual')
+            : c.textContent;
         rows.push(layerRow(c, nm, box ? 'rect' : 'text', 1));
       });
     });
@@ -484,10 +479,10 @@
      + and -, 0 to refit). ZOOM bounds the scale against the board fitted to the view, and
      the board can't be pushed more than 3/4 of the view out of sight. The dot grid is the
      view's background, kept in step with the camera, so it never runs out. */
-  const ZOOM = { min: 0.6, max: 3 };   // x the scale that fits the whole board
+  const ZOOM = { min: 0.6, max: 6 };   // x the scale that fits the whole board
   const cam = { x: 0, y: 0, s: 1 };
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const fitScale = () => Math.min(view.clientWidth / (276 * remPx()), view.clientHeight / (76 * remPx()));
+  const fitScale = () => Math.min(view.clientWidth / (BOARD.w * remPx()), view.clientHeight / (BOARD.h * remPx()));
   function place(animate) {
     world.classList.toggle('move', !!animate);
     view.classList.toggle('move', !!animate);
@@ -498,8 +493,9 @@
   }
   function clampCam() {
     const fit = fitScale();
-    cam.s = Math.min(fit * ZOOM.max, Math.max(fit * ZOOM.min, cam.s));
-    const r = remPx(), W = 276 * r * cam.s, H = 76 * r * cam.s, vw = view.clientWidth, vh = view.clientHeight;
+    const maxS = Math.max(fit * ZOOM.max, 2.5);
+    cam.s = Math.min(maxS, Math.max(fit * ZOOM.min, cam.s));
+    const r = remPx(), W = BOARD.w * r * cam.s, H = BOARD.h * r * cam.s, vw = view.clientWidth, vh = view.clientHeight;
     cam.x = Math.min(vw * 0.75, Math.max(vw * 0.25 - W, cam.x));
     cam.y = Math.min(vh * 0.75, Math.max(vh * 0.25 - H, cam.y));
   }
@@ -520,14 +516,18 @@
     for (let n = el; n && n !== world; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
     const w = el.offsetWidth, ht = el.offsetHeight;
     // A small layer (one line of text) would fill the screen: stop a little past life size.
-    cam.s = Math.min(fitScale() * ZOOM.max, 1.25, Math.min(view.clientWidth / w, view.clientHeight / ht) * 0.8);
+    // Media figures can zoom closer so detailed spreadsheets and UI are crisp and readable.
+    const isMedia = el.matches('.media-fig');
+    const maxS = Math.max(fitScale() * ZOOM.max, 2.5);
+    cam.s = Math.min(maxS, isMedia ? 2.2 : 1.25, Math.min(view.clientWidth / w, view.clientHeight / ht) * (isMedia ? 0.86 : 0.8));
     cam.x = (view.clientWidth - w * cam.s) / 2 - x * cam.s;
     cam.y = (view.clientHeight - ht * cam.s) / 2 - y * cam.s;
     place(true);
   }
 
   function look(i, jump) {
-    step = Math.max(0, Math.min(STEPS.length - 1, i));
+    const maxStep = world.classList.contains('has-gal') ? STEPS.length - 1 : STEPS.length - 2;
+    step = Math.max(0, Math.min(maxStep, i));
     $$('.pg', pagesEl).forEach((b, j) => (j === step ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
     paintLayers();
     if (!wide.matches) {
@@ -623,32 +623,139 @@
 
   const panel = (cls, title, ...kids) => h('section', { className: 'panel ' + cls }, h('h3', { textContent: title }), ...kids);
   const p = (text) => h('p', { textContent: text });
-  const blocks = (cls, n) => h('div', { className: cls }, ...Array.from({ length: n }, () => h('i')));
+  const vizPart = (cls, layer, ...kids) => {
+    const el = h('div', { className: 'viz-part ' + cls }, ...kids);
+    el.dataset.layer = layer;
+    return el;
+  };
   function arrow(left) {
     const t = document.createElement('template');
     t.innerHTML = `<svg viewBox="0 0 80 24" aria-hidden="true" style="left:${left}rem"><path d="M0 12h70M60 4l10 8-10 8"/></svg>`;
     return t.content;
   }
 
+  function buildVisual(v) {
+    const type = v?.type;
+    const kids = [];
+
+    if (type === 'axon-labs-flow') {
+      const stages = [
+        ['01', 'FIGJAM', 'Flows & logic', 'Align before pixels', 'muted'],
+        ['02', 'AXON LABS', 'Next.js · MUI · Vercel', 'Live branch URLs', 'sage'],
+        ['03', 'PRODUCTION', 'Inspectable tokens', 'AI-assisted tickets', 'violet'],
+      ];
+      const flow = vizPart('viz-flow', '3-surface flow', ...stages.flatMap(([n, name, sub, note, tone], i) => {
+        const card = h('div', { className: 'viz-node tone-' + tone },
+          h('span', { className: 'vn-k', textContent: n }),
+          h('strong', { textContent: name }),
+          h('span', { className: 'vn-s', textContent: sub }),
+          h('em', { textContent: note }));
+        return i < stages.length - 1 ? [card, h('span', { className: 'viz-arr', textContent: '→', 'aria-hidden': 'true' })] : [card];
+      }));
+      const bars = vizPart('viz-compare', 'Cycle time comparison',
+        h('div', { className: 'vc-row' },
+          h('span', { className: 'vc-lbl', textContent: 'OLD · FIGMA SPECS' }),
+          h('div', { className: 'vc-track' }, h('i', { className: 'vc-old', style: 'width:92%' })),
+          h('span', { className: 'vc-val', textContent: 'WEEKS' })),
+        h('div', { className: 'vc-row' },
+          h('span', { className: 'vc-lbl', textContent: 'NEW · AXON LABS' }),
+          h('div', { className: 'vc-track' }, h('i', { className: 'vc-new', style: 'width:18%' })),
+          h('span', { className: 'vc-val sage', textContent: 'HOURS' })));
+      kids.push(flow, bars);
+    } else if (type === 'pwc-architecture') {
+      const legacy = h('div', { className: 'viz-chips' },
+        ...['Sketch', 'Abstract', 'InVision', 'Zeplin'].map((t) => h('span', { className: 'viz-chip is-old', textContent: t })));
+      const hub = h('div', { className: 'viz-node tone-sage viz-hub' },
+        h('strong', { textContent: 'FIGMA · APPKIT' }),
+        h('span', { className: 'vn-s', textContent: '120+ designers · -3.5 hrs/wk' }));
+      const migrate = vizPart('viz-migrate', 'Tool consolidation', legacy, h('span', { className: 'viz-arr', textContent: '→', 'aria-hidden': 'true' }), hub);
+      const pillars = vizPart('viz-pillars', 'Governance pillars',
+        ...[
+          ['PATTERNS', '12 shipped · 86 reqs', 'violet'],
+          ['PLAYBOOKS', '30–40 SOPs · 5 GPTs', 'sky'],
+          ['A11Y TOKENS', 'Glass + high-contrast', 'sage'],
+        ].map(([k, s, tone]) => h('div', { className: 'viz-node tone-' + tone },
+          h('strong', { textContent: k }),
+          h('span', { className: 'vn-s', textContent: s }))));
+      kids.push(migrate, pillars);
+    } else if (type === 'axon-adoption') {
+      const head = vizPart('viz-stat', 'Codebase adoption',
+        h('div', { className: 'vs-head' },
+          h('span', { className: 'vs-k', textContent: '1M+ LOC CODEBASE · 4-LIBRARY DASHBOARD' }),
+          h('strong', { className: 'vs-n', textContent: '0% → 57%' })),
+        h('div', { className: 'vc-track vs-main' }, h('i', { className: 'tone-sage', style: 'width:57%' })),
+        h('div', { className: 'viz-chips' },
+          ...['Tokens-first MUI', 'Prioritization tiering', '57 hospitals', 'Clinical calculators'].map((t) =>
+            h('span', { className: 'viz-chip', textContent: t }))));
+      const ai = vizPart('viz-ai', 'Human & agent layer',
+        h('div', { className: 'viz-node tone-violet' }, h('strong', { textContent: 'ASK AXON' }), h('span', { className: 'vn-s', textContent: 'System guidance' })),
+        h('div', { className: 'viz-node tone-sage' }, h('strong', { textContent: 'CLAUDE SKILLS' }), h('span', { className: 'vn-s', textContent: 'Agent-ready rules' })),
+        h('span', { className: 'viz-arr', textContent: '→', 'aria-hidden': 'true' }),
+        h('div', { className: 'viz-node tone-sky' }, h('strong', { textContent: '65+ ENGS' }), h('span', { className: 'vn-s', textContent: '+ Coding agents' })));
+      kids.push(head, ai);
+    } else if (type === 'puffin-pipeline') {
+      const top = vizPart('viz-pipe', 'Worktree pipeline',
+        h('div', { className: 'viz-node tone-muted' }, h('span', { className: 'vn-k', textContent: '01' }), h('strong', { textContent: 'SPEC' }), h('span', { className: 'vn-s', textContent: 'Constraints & states' })),
+        h('span', { className: 'viz-arr', textContent: '→', 'aria-hidden': 'true' }),
+        h('div', { className: 'viz-node tone-sky' }, h('span', { className: 'vn-k', textContent: '02' }), h('strong', { textContent: 'WORKTREES' }), h('span', { className: 'vn-s', textContent: 'Isolated parallel branches' })),
+        h('span', { className: 'viz-arr', textContent: '→', 'aria-hidden': 'true' }),
+        h('div', { className: 'viz-node tone-sage' }, h('span', { className: 'vn-k', textContent: '04' }), h('strong', { textContent: 'APP STORE' }), h('span', { className: 'vn-s', textContent: 'iOS · WatchOS · Live' })));
+      const review = vizPart('viz-roundtable', 'Cross-model diff review',
+        h('span', { className: 'vr-k', textContent: '03 · CROSS-MODEL DIFF REVIEW' }),
+        h('div', { className: 'viz-chips' },
+          ...[['Claude', 'violet'], ['ChatGPT', 'sage'], ['Gemini', 'sky'], ['Grok', 'coral']].map(([m, tone]) =>
+            h('span', { className: 'viz-chip tone-' + tone, textContent: m }))));
+      kids.push(top, review);
+    }
+
+    return panel('viz', v?.label || 'DIAGRAM', ...kids, h('small', { textContent: v?.caption || '' }));
+  }
+
   function paintCase(c) {
     $('#crumb').textContent = `${c.tag} / ${c.crumb}`;
-    const ba = h('section', { className: 'panel ba' },
-      h('span', { className: 'cap', textContent: 'BEFORE' }), h('span', { className: 'cap', textContent: 'AFTER' }),
-      blocks('ba-before', 5), blocks('ba-after', 6), h('small', { textContent: 'Illustrative.' }));
-    const decisions = c.decisions.map((t, i) => {
-      const el = panel('dec', `DECISION 0${i + 1}`, p(t));
+    const sumKids = [h('h2', { textContent: c.headline })];
+    if (c.lede) sumKids.push(h('p', { className: 'sum-lede', textContent: c.lede }));
+    sumKids.push(h('dl', {}, ...c.rows.map(([k, v]) => h('div', {}, h('dt', { textContent: k }), h('dd', { textContent: v })))));
+    if (c.link) {
+      sumKids.push(h('a', { className: 'case-ext', href: c.link.href, target: '_blank', rel: 'noopener', textContent: c.link.label }));
+    }
+    const decisions = c.decisions.map((d, i) => {
+      const kids = typeof d === 'string'
+        ? [p(d)]
+        : [h('h4', { textContent: d.title }), p(d.body)];
+      const el = panel('dec', `DECISION 0${i + 1}`, ...kids);
       el.style.setProperty('--i', i);
       return el;
     });
+    const galleries = (c.galleries || []).map((g, i) => {
+      const figs = g.items.map((it) => {
+        const fig = h('figure', { className: 'media-fig' },
+          h('div', { className: 'media-frame' },
+            h('img', { src: it.src, alt: it.alt, width: it.w, height: it.h, loading: 'lazy', decoding: 'async' })),
+          h('figcaption', { textContent: it.caption }));
+        fig.dataset.layer = it.alt;
+        fig.onclick = () => { if (wide.matches) frameEl(fig); };
+        return fig;
+      });
+      const el = panel('gal', g.kicker, h('h4', { textContent: g.title }), h('div', { className: 'gal-grid' }, ...figs));
+      el.style.setProperty('--g', i);
+      return el;
+    });
+    const hasGal = galleries.length > 0;
+    BOARD.h = hasGal ? 164 : 86;
+    STEPS[0][4] = BOARD.h;
+    world.classList.toggle('has-gal', hasGal);
+    const artBtn = $$('.pg', pagesEl)[5];
+    if (artBtn) artBtn.hidden = !hasGal;
     world.replaceChildren(
-      panel('sum', c.eyebrow, h('h2', { textContent: c.headline }),
-        h('dl', {}, ...c.rows.map(([k, v]) => h('div', {}, h('dt', { textContent: k }), h('dd', { textContent: v }))))),
-      arrow(66), panel('prob', 'THE PROBLEM', p(c.problem)), ba,
-      arrow(134), ...decisions,
-      arrow(198), panel('out', 'THE OUTCOME',
+      panel('sum', c.eyebrow, ...sumKids),
+      arrow(68), panel('prob', 'THE PROBLEM', p(c.problem)), buildVisual(c.visual),
+      arrow(138), ...decisions,
+      arrow(204), panel('out', 'THE OUTCOME',
         h('strong', { className: 'gr' + (c.metric.length > 6 ? ' long' : ''), textContent: c.metric }),
         h('ul', {}, ...c.outcomes.map((t) => h('li', { textContent: t })))),
-      panel('hind', 'IN HINDSIGHT', p(c.hind)));
+      panel('hind', 'IN HINDSIGHT', p(c.hind)),
+      ...galleries);
   }
 
   /* ---- Writing ---- */
@@ -743,7 +850,7 @@
       if (first) goTo(keys.indexOf('work'), true);
       const c = await getWork().then((w) => w[slug]).catch(() => null);
       if (location.hash !== hash) return;
-      if (!c) { history.replaceState(null, '', '#work'); return route(); }
+      if (!c || c.soon) { history.replaceState(null, '', '#work'); return route(); }
       paintCase(c);
       show($('#case'));
       look(0, true);

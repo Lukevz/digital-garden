@@ -7,7 +7,7 @@ type: project
 status: settled
 ---
 
-In 2026 I drove adoption of Axon, Instinct Science's design system, from 0% to 57% across a 1M-plus line codebase, and built Axon Labs so our design team could prototype directly in code instead of brittle Figma flows.
+In 2026 I led the rollout of Axon, Instinct Science's design system, across a 1M-plus line codebase, and built Axon Labs so our design team could prototype directly in code instead of brittle Figma flows.
 
 Axon Labs is a Next.js prototyping environment on Vercel that mirrors the production design system with our Figma tokens rebuilt into a Material UI theme. All four designers on my team use it daily with Cursor and Claude Code, building 50 to 100 prototypes in its first year and cutting iteration cycles from weeks down to hours. We start in FigJam to agree on the flow, then prove it in code. I wrote the full case study at /#work/axon-labs.
 
