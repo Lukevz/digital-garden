@@ -50,7 +50,17 @@ means that file.
   periods from a per-visit random seed. Colour lives only in the light: the grounds stay neutral
   (a per-card text accent was mocked up and passed over). It stops drawing under an overlay.
 - **Reading pages are plain.** The overlays (case study, writing, resume) are the flat `--ground`
-  with no beams, blobs or light, and a neutral glass bar; that was asked for.
+  with no beams, blobs or light, and a neutral glass bar; that was asked for. The one exception,
+  also asked for: the case study has a faint dot grid (`--dots` on `.over--case`).
+- **The case study is a canvas on the desk** (js/deck.js, "Case studies"): free pan (wheel,
+  trackpad, drag) and zoom (pinch, Cmd/Ctrl + wheel, Safari `gesture*`, `+` `-`, `0` refits),
+  bounded by `ZOOM` (x the scale that fits the board) and kept from losing the board. `cam` is
+  the one camera; `place()` writes the world's transform AND the view's background size and
+  position, so the dots pan and zoom with it without an infinite element. The left sidebar is
+  Figma's Pages / Layers: pages are `STEPS`, layers the panels on that page and what's inside
+  them (`paintLayers()`); a layer zooms to its element (`frameEl()`, from offsets, never a rect
+  mid-transition; capped at 1.25x) and outlines it (`.is-sel`; hover `.is-hl`). Under 1240px the
+  pages are a bar along the bottom and the column scrolls. The panels ("artboards") are opaque.
 - **Glass:** deck.js appends a `.rim` (a masked, swaying conic gradient) to every `.card` and
   `.glass`. Corners are near square (`--edge-r`) on purpose; a rounded version was passed over.
 - **The dock** is bare icons down the left margin, opposite the card numbers, names on hover;

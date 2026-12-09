@@ -341,6 +341,10 @@
       }
       else if (over.id === 'case' && e.key === 'ArrowRight') look(step + 1);
       else if (over.id === 'case' && e.key === 'ArrowLeft') look(step - 1);
+      else if (over.id === 'case' && wide.matches && /^[-+=0]$/.test(e.key)) {
+        if (e.key === '0') look(step);
+        else zoomAt(e.key === '-' ? 0.8 : 1.25, view.clientWidth / 2, view.clientHeight / 2);
+      }
       return;
     }
     if (e.target.closest('input')) { if (e.key === 'Escape') e.target.blur(); return; }
@@ -421,34 +425,201 @@
   ];
   const ANCHOR = ['.sum', '.sum', '.prob', '.dec', '.out'];
   let step = 0;
-  STEPS.forEach(([label], i) => $('#steps').append(h('button', { textContent: label, onclick: () => look(i) })));
+  /* The sidebar, Figma's pages and layers: PAGES are the steps; LAYERS are the panels on
+     the current page (all of them on Overview) and, on the others, what's inside each panel.
+     A layer zooms the camera to its element and outlines it; hovering one highlights it.
+     Narrower than the desk only the pages show, as a bar along the bottom. */
+  const title = (t) => t.charAt(0) + t.slice(1).toLowerCase();
+  const ON_PAGE = [['.panel'], ['.sum'], ['.prob', '.ba'], ['.dec'], ['.out', '.hind']];
+  const PANEL_NAME = { sum: 'Summary', prob: 'The problem', ba: 'Before / after', out: 'The outcome', hind: 'In hindsight' };
+  const ICON = {
+    frame: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1.5v13M11 1.5v13M1.5 5h13M1.5 11h13"/></svg>',
+    text: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10M8 3.5v9.5"/></svg>',
+    rect: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9"/></svg>',
+  };
+  const pagesEl = h('div', { className: 'pages', role: 'list' });
+  const layersEl = h('div', { className: 'layers', role: 'list' });
+  const hint = h('p', { className: 'canvas-hint', textContent: `Drag to pan · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} + scroll or pinch to zoom · 0 to fit` });
+  $('#steps').append(h('h4', { className: 'side-h', textContent: 'Pages' }), pagesEl,
+    h('h4', { className: 'side-h', textContent: 'Layers' }), layersEl, hint);
+  STEPS.forEach(([label], i) => pagesEl.append(h('button', { className: 'pg', textContent: title(label), onclick: () => look(i) })));
+
+  let selected = null;
+  const select = (el, row) => {
+    selected?.classList.remove('is-sel');
+    $$('.layer[aria-current]', layersEl).forEach((r) => r.removeAttribute('aria-current'));
+    selected = el;
+    if (el) { el.classList.add('is-sel'); row?.setAttribute('aria-current', 'true'); }
+  };
+  function layerRow(el, name, icon, depth) {
+    const row = h('button', { className: 'layer', type: 'button' });
+    row.style.setProperty('--d', depth);
+    row.innerHTML = ICON[icon];
+    row.append(h('span', { textContent: name }));
+    row.onclick = () => { select(el, row); frameEl(el); };
+    row.onmouseenter = () => el.classList.add('is-hl');
+    row.onmouseleave = () => el.classList.remove('is-hl');
+    return row;
+  }
+  function paintLayers() {
+    select(null);
+    $$('.is-hl', world).forEach((x) => x.classList.remove('is-hl'));
+    const rows = [];
+    $$(ON_PAGE[step].join(','), world).forEach((pn) => {
+      const kind = [...pn.classList].find((c) => c !== 'panel');
+      const name = PANEL_NAME[kind] || title($('h3', pn)?.textContent || kind);
+      rows.push(layerRow(pn, name, 'frame', 0));
+      if (step === 0) return;
+      $$(':scope > h2, :scope > p, :scope > dl > div, :scope > strong, :scope > ul > li, :scope > .ba-before, :scope > .ba-after', pn).forEach((c) => {
+        const box = c.matches('.ba-before, .ba-after');
+        const nm = c.matches('dl > div') ? title($('dt', c).textContent) : box ? (c.matches('.ba-before') ? 'Before' : 'After') : c.textContent;
+        rows.push(layerRow(c, nm, box ? 'rect' : 'text', 1));
+      });
+    });
+    layersEl.replaceChildren(...rows);
+  }
+
+  /* The case study is a canvas on the desk: the steps fly the camera to a framing, and in
+     between it is free to pan (wheel, trackpad, drag) and zoom (pinch, Cmd/Ctrl + wheel,
+     + and -, 0 to refit). ZOOM bounds the scale against the board fitted to the view, and
+     the board can't be pushed more than 3/4 of the view out of sight. The dot grid is the
+     view's background, kept in step with the camera, so it never runs out. */
+  const ZOOM = { min: 0.6, max: 3 };   // x the scale that fits the whole board
+  const cam = { x: 0, y: 0, s: 1 };
+  const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const fitScale = () => Math.min(view.clientWidth / (276 * remPx()), view.clientHeight / (76 * remPx()));
+  function place(animate) {
+    world.classList.toggle('move', !!animate);
+    view.classList.toggle('move', !!animate);
+    world.style.transform = `translate(${cam.x.toFixed(1)}px,${cam.y.toFixed(1)}px) scale(${cam.s.toFixed(4)})`;
+    const pitch = 2.4 * remPx() * cam.s;
+    view.style.backgroundSize = `${pitch.toFixed(2)}px ${pitch.toFixed(2)}px`;
+    view.style.backgroundPosition = `${cam.x.toFixed(1)}px ${cam.y.toFixed(1)}px`;
+  }
+  function clampCam() {
+    const fit = fitScale();
+    cam.s = Math.min(fit * ZOOM.max, Math.max(fit * ZOOM.min, cam.s));
+    const r = remPx(), W = 276 * r * cam.s, H = 76 * r * cam.s, vw = view.clientWidth, vh = view.clientHeight;
+    cam.x = Math.min(vw * 0.75, Math.max(vw * 0.25 - W, cam.x));
+    cam.y = Math.min(vh * 0.75, Math.max(vh * 0.25 - H, cam.y));
+  }
+  function zoomAt(f, px, py) {
+    const s0 = cam.s;
+    cam.s *= f;
+    clampCam();
+    const k = cam.s / s0;
+    cam.x = px - (px - cam.x) * k;
+    cam.y = py - (py - cam.y) * k;
+    clampCam();
+    place();
+  }
+
+  function frameEl(el) {
+    if (!wide.matches) return el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    let x = 0, y = 0;
+    for (let n = el; n && n !== world; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+    const w = el.offsetWidth, ht = el.offsetHeight;
+    // A small layer (one line of text) would fill the screen: stop a little past life size.
+    cam.s = Math.min(fitScale() * ZOOM.max, 1.25, Math.min(view.clientWidth / w, view.clientHeight / ht) * 0.8);
+    cam.x = (view.clientWidth - w * cam.s) / 2 - x * cam.s;
+    cam.y = (view.clientHeight - ht * cam.s) / 2 - y * cam.s;
+    place(true);
+  }
 
   function look(i, jump) {
     step = Math.max(0, Math.min(STEPS.length - 1, i));
-    $$('#steps button').forEach((b, j) => (j === step ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    $$('.pg', pagesEl).forEach((b, j) => (j === step ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    paintLayers();
     if (!wide.matches) {
       world.style.transform = '';
+      view.style.backgroundSize = view.style.backgroundPosition = '';
       if (jump) view.scrollTop = 0;
       else $(ANCHOR[step], world)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     view.scrollTop = 0;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const rem = remPx();
     const [, x, y, w, ht, fill] = STEPS[step];
-    const s = Math.min(view.clientWidth / (w * rem), view.clientHeight / (ht * rem)) * fill;
-    const tx = (view.clientWidth - w * rem * s) / 2 - x * rem * s;
-    const ty = (view.clientHeight - ht * rem * s) / 2 - y * rem * s;
-    world.classList.toggle('move', !jump);
-    world.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${s.toFixed(4)})`;
+    cam.s = Math.min(view.clientWidth / (w * rem), view.clientHeight / (ht * rem)) * fill;
+    cam.x = (view.clientWidth - w * rem * cam.s) / 2 - x * rem * cam.s;
+    cam.y = (view.clientHeight - ht * rem * cam.s) / 2 - y * rem * cam.s;
+    place(!jump);
   }
   addEventListener('resize', () => { if (over && over.id === 'case' && wide.matches) look(step, true); });
   wide.addEventListener('change', () => { if (over && over.id === 'case') look(step, true); });
 
+  // Wheel: pan; with Ctrl/Cmd (a trackpad pinch arrives as Ctrl + wheel) zoom at the pointer.
   view.addEventListener('wheel', (e) => {
-    if (!wide.matches || e.ctrlKey) return;
-    const dir = push(e);
-    if (dir) { movedT = performance.now(); look(step + dir); }
-  }, { passive: true });
+    if (!wide.matches) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.clientHeight : 1;
+    const box = view.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) {
+      const d = Math.max(-60, Math.min(60, e.deltaY * unit));
+      return zoomAt(Math.exp(-d * 0.01), e.clientX - box.left, e.clientY - box.top);
+    }
+    let dx = e.deltaX * unit, dy = e.deltaY * unit;
+    if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
+    cam.x -= dx;
+    cam.y -= dy;
+    clampCam();
+    place();
+  }, { passive: false });
+
+  // Drag to pan with one pointer, pinch to zoom with two. A drag only starts past a few
+  // pixels, so a click on a link inside a panel still lands.
+  const pts = new Map();
+  let drag = null;
+  view.addEventListener('pointerdown', (e) => {
+    if (!wide.matches || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    drag = { moved: false, pinch: null };
+    view.classList.add('grabbing');
+  });
+  view.addEventListener('pointermove', (e) => {
+    const p0 = pts.get(e.pointerId);
+    if (!p0 || !drag) return;
+    const p1 = { x: e.clientX, y: e.clientY };
+    pts.set(e.pointerId, p1);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const box = view.getBoundingClientRect();
+      if (drag.pinch) zoomAt(dist / drag.pinch, (a.x + b.x) / 2 - box.left, (a.y + b.y) / 2 - box.top);
+      drag.pinch = dist;
+      drag.moved = true;
+      return;
+    }
+    if (!drag.moved) {
+      const start = drag.start ||= p0;
+      if (Math.hypot(p1.x - start.x, p1.y - start.y) < 4) { pts.set(e.pointerId, start); return; }
+      drag.moved = true;
+      view.setPointerCapture(e.pointerId);
+    }
+    cam.x += p1.x - p0.x;
+    cam.y += p1.y - p0.y;
+    clampCam();
+    place();
+  });
+  const lift = (e) => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2 && drag) drag.pinch = null;
+    if (!pts.size) view.classList.remove('grabbing');
+  };
+  view.addEventListener('pointerup', lift);
+  view.addEventListener('pointercancel', lift);
+  // Safari's trackpad pinch is a gesture event, not a Ctrl + wheel.
+  let gesture = 1;
+  view.addEventListener('gesturestart', (e) => { if (wide.matches) { e.preventDefault(); gesture = 1; } });
+  view.addEventListener('gesturechange', (e) => {
+    if (!wide.matches) return;
+    e.preventDefault();
+    const box = view.getBoundingClientRect();
+    zoomAt(e.scale / gesture, e.clientX - box.left, e.clientY - box.top);
+    gesture = e.scale;
+  });
+  // A drag that ends over a link must not follow it.
+  view.addEventListener('click', (e) => { if (drag?.moved) { e.preventDefault(); e.stopPropagation(); } drag = null; }, true);
 
   const panel = (cls, title, ...kids) => h('section', { className: 'panel ' + cls }, h('h3', { textContent: title }), ...kids);
   const p = (text) => h('p', { textContent: text });
