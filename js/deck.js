@@ -1064,7 +1064,7 @@
   function whoami() {
     LOGO.forEach((l) => out([l, 'o-art']));
     out(['luke', 'o-key'], '@', ['lukevz.com', 'o-key']);
-    [['role', 'manager, product design at Instinct'], ['team', '5 designers, about 75 engineers'], ['location', 'atlanta, ga'],
+    [['role', 'manager, product design at Instinct'], ['team', '5 designers, 75 engineers'], ['location', 'atlanta, ga'],
       ['uptime', '10+ years in design'], ['shell', 'figma + code'], ['building', 'Puffin, an iOS fitness app']]
       .forEach(([k, v]) => out([k.padEnd(10), 'o-key'], v));
   }
