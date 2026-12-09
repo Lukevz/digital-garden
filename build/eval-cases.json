@@ -101,5 +101,10 @@
     "id": "how-i-operate",
     "prompt": "How do you structure your design team's rhythm?",
     "mustMatchAny": ["bottega", "studiolo", "lightweight", "SOP", "20:1", "design-only"]
+  },
+  {
+    "id": "college-degree",
+    "prompt": "Where did you go to college and what was your major?",
+    "mustMatchAll": ["Kennesaw State", "Business"]
   }
 ]
