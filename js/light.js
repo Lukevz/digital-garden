@@ -2,6 +2,14 @@
  * water, drawn over everything with `mix-blend-mode: screen`, so one light falls
  * across the background and the cards alike. The top card is a slab of glass in
  * it: near that card's edge the bands bend and gather, like a lens.
+ *
+ * The light is coloured. Its main bands take the top card's brand colour, blended
+ * through OKLab as the scroll deals the cards (js/deck.js tells it where the deck is,
+ * `deckpos`), and the two side bands wander through the palette on their own. Over
+ * that, everything drifts slowly and differently on each visit (a random seed): the
+ * bands' angle, where each band sits, how bright it is, the hue of the main colour.
+ * The periods are a minute and more, so it reads as the room changing, not motion.
+ * The card grounds stay neutral; the colour is only ever in the light.
  * No WebGL, and the still CSS beams underneath are what's left. */
 (() => {
   const cv = document.getElementById('light');
@@ -12,24 +20,30 @@
 
   const FRAG = `
   precision highp float;
-  uniform vec2 R; uniform float T, Q, E; uniform vec4 C;
+  uniform vec2 R; uniform float T, Q, E, S; uniform vec4 C; uniform vec3 A, M, N;
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p){
     vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
+  // A slow wander, -.5 to .5: one noise cell per 1/f seconds, its own track per o.
+  float drift(float f, float o){ return noise(vec2(T * f, S + o)) - .5; }
   float band(float u, float at, float w){ float d = (u - at) / w; return exp(-d * d); }
   vec3 light(vec2 p){
     p.x += .8 - .5 * R.x / R.y;
-    float u = p.x * .766 - p.y * .643, v = p.x * .643 + p.y * .766;
+    float ang = .698 + .16 * drift(.012, 0.);   // 40 degrees, give or take 4.5
+    float ca = cos(ang), sa = sin(ang);
+    float u = p.x * ca - p.y * sa, v = p.x * sa + p.y * ca;
     float big = noise(vec2(u * 1.5 + T * .05, v * 1.1 - T * .07)) - .5;
     float small = noise(vec2(u * 5. - T * .09, v * 2.2 + T * .12)) - .5;
     u += big * .2 + small * .035;
     float s = sin(T * .13) * .03, down = mix(1., .2, smoothstep(.2, 1.7, v));
-    vec3 c = vec3(1.) * (.20 * band(u, .56 + s, .075) + .10 * band(u, .80 - s, .06) + .06 * band(u, .33 - s, .06)) * down;
-    c += vec3(.95, 1., 1.) * .10 * band(u, -.66 - s, .07) + vec3(.43, .84, .72) * .05 * band(u, -.50 + s, .08);
-    c += vec3(.59, .53, 1.) * .10 * band(u, .93 + s, .09) * down;
-    c += vec3(1.) * .05 * band(u, -.2 + s * 2., .07);
+    float d1 = .12 * drift(.015, 7.), d2 = .1 * drift(.019, 13.), d3 = .1 * drift(.013, 19.);
+    float g1 = 1. + .6 * drift(.021, 23.), g2 = 1. + .7 * drift(.017, 29.), g3 = 1. + .8 * drift(.023, 31.);
+    vec3 c = A * (.20 * g1 * band(u, .56 + s + d1, .075) + .10 * g2 * band(u, .80 - s + d2, .06) + .06 * g3 * band(u, .33 - s + d3, .06)) * down;
+    c += vec3(.95, 1., 1.) * .10 * band(u, -.66 - s - d3, .07) + M * .045 * g3 * band(u, -.50 + s + d2, .08);
+    c += N * .09 * g2 * band(u, .93 + s - d1, .09) * down;
+    c += A * .05 * band(u, -.2 + s * 2., .07);
     float ripple = 1. - abs(2. * noise(vec2(u * 9. + T * .1, v * 3.2 - T * .16)) - 1.);
     return c * (.72 + .5 * ripple * ripple);
   }
@@ -61,7 +75,63 @@
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const U = Object.fromEntries(['R', 'T', 'Q', 'E', 'C'].map((k) => [k, gl.getUniformLocation(pr, k)]));
+  const U = Object.fromEntries(['R', 'T', 'Q', 'E', 'S', 'C', 'A', 'M', 'N'].map((k) => [k, gl.getUniformLocation(pr, k)]));
+
+  /* ---- Colour ----
+   * The brand colours (the paper site's monogram, Figma node 31:217), one per card in
+   * deck order. Blended in OKLab, so blue to pink doesn't pass through grey. */
+  const BRAND = ['#91c3d8', '#d3aad0', '#eb7d95', '#f8c4ae', '#94cecb', '#e0d6ab', '#aed8a6'];
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  function toLab(h) {
+    const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255));
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  }
+  function toRgb([L, a, b]) {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+      .map((c) => Math.min(1, Math.max(0, gam(c))));
+  }
+  const LAB = BRAND.map(toLab);
+  const mixLab = (i, j, k) => LAB[i].map((x, n) => x + (LAB[j][n] - x) * k);
+  // Along the deck: clamped at the last card. Round the palette: wraps.
+  const deckAt = (p) => { const i = Math.max(0, Math.min(6, Math.floor(p))); return mixLab(i, Math.min(6, i + 1), Math.min(1, Math.max(0, p - i))); };
+  const roundAt = (p) => { const i = ((Math.floor(p) % 7) + 7) % 7; return mixLab(i, (i + 1) % 7, p - Math.floor(p)); };
+
+  // The pastels are too pale to show as light: the chroma is pushed up, then the colour
+  // is scaled so its brightest channel is 1 (as bright as the white it replaces), then
+  // mixed back toward white by `amt`.
+  function asLight([, a, b], amt, turn = 0) {
+    const ct = Math.cos(turn), st = Math.sin(turn);
+    const rgb = toRgb([0.8, 2.4 * (a * ct - b * st), 2.4 * (a * st + b * ct)]);
+    const peak = Math.max(...rgb) || 1;
+    return rgb.map((c) => 1 + (c / peak - 1) * amt);
+  }
+
+  // Each visit starts somewhere else.
+  let seed = 0;
+  const ph = [0, 0, 0, 0];
+  function reseed() {
+    seed = Math.random() * 100;
+    ph.forEach((_, i) => (ph[i] = Math.random() * Math.PI * 2));
+    gl.uniform1f(U.S, seed);
+  }
+  reseed();
+
+  function colour(sec) {
+    const top = deckAt(window.deckPos || 0);
+    // The main colour's hue sways ±0.2 rad over about two minutes.
+    gl.uniform3fv(U.A, asLight(top, 0.8, 0.2 * Math.sin(sec * 0.05 + ph[0])));
+    // The side bands go round the palette, a colour every minute or so, never in step.
+    const round = sec / 70 + 0.8 * Math.sin(sec * 0.021 + ph[1]);
+    gl.uniform3fv(U.M, asLight(roundAt(ph[2] + round), 0.9));
+    gl.uniform3fv(U.N, asLight(roundAt(ph[3] + 3.5 - round * 0.8), 0.9));
+  }
 
   function size() {
     // Soft light needs few pixels; only the lens edge wants full ones.
@@ -77,10 +147,34 @@
     draw(last);
   }
   let last = 0, raf = 0;
-  function draw(t) { gl.uniform1f(U.T, 20 + t / 1000); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  function tick(t) { raf = requestAnimationFrame(tick); if (t - last < 30) return; last = t; draw(t); }
-  const run = () => { cancelAnimationFrame(raf); if (!still.matches) raf = requestAnimationFrame(tick); };
+  function draw(t) {
+    const sec = t / 1000;
+    gl.uniform1f(U.T, 20 + sec);
+    colour(sec);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  // An overlay (a case study, the writing, the resume) covers the whole desk: no
+  // point lighting what nobody can see.
+  const covered = () => !!document.querySelector('.over.on');
+  function tick(t) { raf = requestAnimationFrame(tick); if (t - last < 30 || covered()) return; last = t; draw(t); }
+  let dark = false;   // the chat's /lights off: the still CSS beams instead
+  const run = () => { cancelAnimationFrame(raf); if (!still.matches && !dark) raf = requestAnimationFrame(tick); };
+  // Reduced motion draws one still frame, so it is drawn again when the card changes.
+  addEventListener('deckpos', () => { if (still.matches) draw(last); });
   new ResizeObserver(size).observe(cv);
   still.addEventListener('change', run);
   size(); run();
+
+  // For the chat's /lights (js/deck.js, "Slash commands").
+  window.deckLight = {
+    reseed() { reseed(); draw(last); return seed; },
+    set(on) {
+      dark = !on;
+      cv.hidden = dark;
+      document.documentElement.classList.toggle('lit', on);
+      run();
+      if (on) draw(last);
+    },
+    get on() { return !dark; },
+  };
 })();

@@ -14,6 +14,7 @@ import { readExifCached } from '../api/_lib/exif.js';
 import { estimateReadingMinutes } from '../api/_lib/reading-time.js';
 import chatHandler from '../api/chat.js';
 import chatInsightsHandler from '../api/chat-insights.js';
+import writingHandler from '../api/writing.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(__dirname, '..');
@@ -157,6 +158,20 @@ async function handleAPIProxy(req, res) {
         res.end(JSON.stringify({ error: err.message }));
       } else {
         try { res.end(); } catch (_) {}
+      }
+    }
+    return true;
+  }
+
+  // Writing endpoint (HEY World RSS + fallback) — delegates to Vercel handler
+  if (path === '/api/writing') {
+    try {
+      await writingHandler(req, res);
+    } catch (err) {
+      console.error('writing handler error:', err);
+      if (!res.headersSent) {
+        res.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
       }
     }
     return true;

@@ -22,6 +22,7 @@
   let idx = 0;
   let over = null;      // the open overlay element
   let pushed = false;   // it was opened from this page, so Back returns to the desk
+  let subNav = false;   // navigated inside an overlay, so Back shouldn't bounce back into it
 
   const h = (tag, props = {}, ...kids) => {
     const el = Object.assign(document.createElement(tag), props);
@@ -40,6 +41,14 @@
       $('.card-in', c).inert = !flat.matches && r !== 0;
     });
     rail.forEach((b, i) => (i === idx ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    if (flat.matches) tell(idx);
+  }
+
+  // Where the deck is, for js/light.js, which tints the light to the top card.
+  // Desktop tells it from pose() and atRest(); a phone has no pos, only the section.
+  function tell(p) {
+    window.deckPos = p;
+    dispatchEvent(new Event('deckpos'));
   }
 
   function goTo(i, keepHash, smooth) {
@@ -83,9 +92,9 @@
     return dir > 0 ? s.scrollTop + s.clientHeight < s.scrollHeight - 2 : s.scrollTop > 2;
   };
 
-  // The conversation scrolls inside its window before the deck moves.
+  // Nested scrollables (chat log, quote reader, editor pane) scroll before the deck moves.
   const inLog = (el, dir) => {
-    const l = el.closest('.log');
+    const l = el.closest('.log, .quote-body, .pane');
     return l && (dir > 0 ? l.scrollTop + l.clientHeight < l.scrollHeight - 2 : l.scrollTop > 2);
   };
 
@@ -128,9 +137,11 @@
       const [y, scale, light, op] = PLACES[a].map((v, n) => v + (PLACES[a + 1][n] - v) * k);
       const peek = (n) => (n ? `var(--peek-${n})` : '0rem');
       s.transform = `translateY(calc(${y}% + ${peek(a)} * ${1 - k} + ${peek(a + 1)} * ${k})) scale(${scale})`;
-      s.filter = `brightness(${light})`;
+      // Greyscale while it waits; colour comes in as it is brought up (deck.css says so too).
+      s.filter = `brightness(${light}) grayscale(${Math.min(1, r)})`;
       s.opacity = op;
     });
+    tell(pos);
   }
 
   const unpose = () => cards.forEach((c) => ['z-index', 'visibility', 'transform', 'filter', 'opacity'].forEach((p) => c.style.removeProperty(p)));
@@ -141,6 +152,7 @@
     pos = target;
     desk.classList.remove('moving');
     unpose();
+    if (!flat.matches) tell(pos);
     // Coming back up, a card shows its end; going on, its beginning.
     cards.forEach((c, i) => {
       const sc = $('.card-scroll', c);
@@ -183,47 +195,80 @@
     follow(10);
   }
 
-  function scrub(px, limit) {
+  function scrub(px, min, max) {
     way = Math.sign(px);
     let to = target + px / perCard();
-    if (limit !== undefined) to = way > 0 ? Math.min(to, limit) : Math.max(to, limit);
+    if (min !== undefined) to = Math.max(min, to);
+    if (max !== undefined) to = Math.min(max, to);
     target = Math.max(0, Math.min(cards.length - 1, to));
     scrubbed = true;
     follow(20);
   }
 
-  // A trackpad goes on sending events after the fingers lift, always shrinking.
-  // That coasting may finish the card it is on but not start another, so a hard
-  // flick lands on a card instead of running to the end of the deck. Nor may what
-  // is left over from scrolling inside a card move the deck.
-  let lastT = 0, lastAbs = 0, peak = 0, falling = 0, limit, spent = false;
+  // One card per scroll gesture: absorbs trackpad inertia and inner-scroll
+  // spillover so a flick never skips past a card, while still playing the full
+  // pose() reveal transition.
+  let lastWheelT = 0, lastAbs = 0, accum = 0, accumDir = 0;
+  let locked = false, lockedDir = 0, triggerT = 0, innerLocked = false;
   desk.addEventListener('wheel', (e) => {
     if (flat.matches || e.ctrlKey || over || !e.deltaY) return;
     const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
     const now = performance.now(), abs = Math.abs(px), dir = Math.sign(px);
-    const fresh = now - lastT > 140 || abs > lastAbs * 1.3 + 4 || dir !== way;
-    if (fresh) { peak = abs; falling = 0; limit = undefined; }
-    else {
-      peak = Math.max(peak, abs);
-      falling = abs <= lastAbs ? falling + 1 : 0;
-      if (limit === undefined && falling >= 6 && abs < peak * 0.8) limit = dir > 0 ? Math.ceil(target) : Math.floor(target);
+    const gap = now - lastWheelT;
+    const spike = abs > lastAbs * 1.6 + 12;
+
+    if (gap > 140) {
+      locked = false;
+      innerLocked = false;
+      accum = 0;
     }
-    lastT = now; lastAbs = abs; way = dir;
+    lastWheelT = now;
 
-    if (!raf && Number.isInteger(target) && (inLog(e.target, dir) || (e.target.closest('.card-scroll') && canScroll(dir)))) { spent = true; return; }
-    if (spent && !fresh) return;
-    spent = false;
-    scrub(px, limit);
-    clearTimeout(restT);
-    restT = setTimeout(settle, 180, 0.3);
-  }, { passive: true });
+    // Let the chat log or a tall card scroll natively before moving the deck.
+    if (!raf && Number.isInteger(target) && (inLog(e.target, dir) || (e.target.closest('.card-scroll') && canScroll(dir)))) {
+      innerLocked = true;
+      accum = 0;
+      lastAbs = abs;
+      return;
+    }
 
-  // Touch: the finger has hold of the card, but only if the card was already at
-  // that end when it went down, so reading to the bottom never overshoots.
+    e.preventDefault();
+
+    // Absorb leftover inertia after hitting the end of an inner scroll area.
+    if (innerLocked) {
+      if (spike && dir === accumDir) innerLocked = false;
+      else { lastAbs = abs; return; }
+    }
+
+    // Absorb the coasting tail of a swipe that already dealt a card.
+    if (locked) {
+      const canFlip = dir !== lockedDir && now - triggerT > 260;
+      const newSwipe = dir === lockedDir && now - triggerT > 380 && spike;
+      if (!canFlip && !newSwipe) { lastAbs = abs; return; }
+      locked = false;
+      accum = 0;
+    }
+    lastAbs = abs;
+
+    if (dir !== accumDir) { accum = 0; accumDir = dir; }
+    accum += px;
+    if (Math.abs(accum) < 35) return;
+
+    const next = idx + dir;
+    accum = 0;
+    if (next < 0 || next >= cards.length) return;
+    locked = true;
+    lockedDir = dir;
+    triggerT = now;
+    goTo(next);
+  }, { passive: false });
+
+  // Touch: the finger has hold of the card, clamped to one card per drag, and
+  // only if the card was already at that end when it went down.
   let touch = null;
   desk.addEventListener('touchstart', (e) => {
     touch = !flat.matches && !over && !inLog(e.target, 1) && !inLog(e.target, -1) && e.touches.length === 1
-      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, down: !!raf || !canScroll(1), up: !!raf || !canScroll(-1), has: false } : null;
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, from: idx, down: !!raf || !canScroll(1), up: !!raf || !canScroll(-1), has: false } : null;
   }, { passive: true });
   desk.addEventListener('touchmove', (e) => {
     if (!touch) return;
@@ -237,13 +282,43 @@
     }
     if (e.cancelable) e.preventDefault();
     touch.y = y;
-    if (dy) scrub(dy);
+    if (dy) scrub(dy, touch.from - 1, touch.from + 1);
   }, { passive: false });
   const letGo = () => { if (touch?.has) settle(0.15); touch = null; };
   desk.addEventListener('touchend', letGo);
   desk.addEventListener('touchcancel', letGo);
 
+  let quoteIdx = 0;
+  function showQuote(n) {
+    const panels = $$('[data-quote-panel]');
+    if (!panels.length) return;
+    quoteIdx = (n + panels.length) % panels.length;
+    panels.forEach((p, i) => { p.hidden = i !== quoteIdx; });
+    $$('[data-quote-tab]').forEach((t, i) => t.setAttribute('aria-selected', i === quoteIdx ? 'true' : 'false'));
+    const count = $('#quote-count');
+    if (count) count.textContent = `${String(quoteIdx + 1).padStart(2, '0')} / ${String(panels.length).padStart(2, '0')}`;
+    const body = $('.quote-body', panels[quoteIdx]);
+    if (body) body.scrollTop = 0;
+  }
+
   desk.addEventListener('click', (e) => {
+    const qt = e.target.closest('[data-quote-tab]');
+    if (qt) return showQuote(+qt.dataset.quoteTab);
+    const qs = e.target.closest('[data-quote-step]');
+    if (qs) return showQuote(quoteIdx + +qs.dataset.quoteStep);
+    const tab = e.target.closest('[data-ed-tab]');
+    if (tab) {
+      const ed = tab.closest('.editor');
+      $$('[data-ed-tab]', ed).forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        const panel = $('#' + t.getAttribute('aria-controls'));
+        if (panel) panel.hidden = !on;
+      });
+      const title = $('#ed-title');
+      if (title) title.textContent = `luke-van-zyl — ${tab.textContent.trim()}`;
+      return;
+    }
     const b = e.target.closest('[data-go]');
     if (b) {
       const to = b.dataset.go;
@@ -261,7 +336,10 @@
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (over) {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape') {
+        if (over.id === 'writing' && !$('#article').hidden) location.hash = '#writing';
+        else close();
+      }
       else if (over.id === 'case' && e.key === 'ArrowRight') look(step + 1);
       else if (over.id === 'case' && e.key === 'ArrowLeft') look(step - 1);
       return;
@@ -320,7 +398,8 @@
   }
 
   function close() {
-    if (pushed) return history.back();
+    if (pushed && !subNav) return history.back();
+    subNav = false;
     history.replaceState(null, '', cardURL());
     hide();
   }
@@ -405,16 +484,69 @@
   /* ---- Writing ---- */
 
   let posts;
-  function paintPosts() {
-    posts ||= load('/content/hey-world.json').then((list) => {
-      $('#posts').replaceChildren(...list.map((x) => h('a', { className: 'post', href: x.url, target: '_blank', rel: 'noopener' },
-        h('time', {}, x.date, ...(x.pinned ? [h('b', { textContent: 'PINNED' })] : [])),
+  const getPosts = () => (posts ||= load('/api/writing')
+    .catch(() => load('/content/hey-world.json'))
+    .catch((e) => { posts = null; throw e; }));
+
+  function paintPostList(list) {
+    $('#posts').replaceChildren(...list.map((x) => {
+      const hasBody = !!(x.slug && x.html);
+      const attrs = hasBody
+        ? { className: 'post', href: `#writing/${x.slug}` }
+        : { className: 'post', href: x.url, target: '_blank', rel: 'noopener' };
+      return h('a', attrs,
+        h('time', {},
+          x.date,
+          ...(x.minutes ? [h('span', { textContent: `${x.minutes} MIN READ` })] : []),
+          ...(x.pinned ? [h('b', { textContent: 'PINNED' })] : [])),
         h('div', {}, h('h3', { textContent: x.title }), p(x.blurb)),
-        h('span', { className: 'go', textContent: 'READ ↗' }))));
-    }).catch(() => {
-      posts = null;
-      $('#posts').replaceChildren(h('a', { className: 'ul', href: 'https://world.hey.com/ldvz', textContent: 'Read them on HEY World ↗' }));
-    });
+        h('span', { className: 'go', textContent: hasBody ? 'READ →' : 'READ ↗' }));
+    }));
+  }
+
+  function showWritingList(list) {
+    const back = $('#writing-back');
+    back.textContent = 'BACK TO DESK';
+    back.setAttribute('data-close', '');
+    back.onclick = null;
+    $('#writing-crumb').textContent = 'WRITING';
+    const ext = $('#writing-ext');
+    ext.textContent = 'HEY WORLD ↗';
+    ext.href = 'https://world.hey.com/ldvz';
+    $('#article').hidden = true;
+    $('#writing-list').hidden = false;
+    if (list) paintPostList(list);
+    else $('#posts').replaceChildren(h('a', { className: 'ul', href: 'https://world.hey.com/ldvz', target: '_blank', rel: 'noopener', textContent: 'Read them on HEY World ↗' }));
+    $('#writing-scroll').scrollTop = 0;
+  }
+
+  function showWritingArticle(post) {
+    const back = $('#writing-back');
+    back.textContent = '← ALL WRITING';
+    back.removeAttribute('data-close');
+    back.onclick = () => { location.hash = '#writing'; };
+    $('#writing-crumb').textContent = post.date ? `WRITING · ${post.date}` : 'WRITING';
+    const ext = $('#writing-ext');
+    ext.textContent = 'ORIGINAL ↗';
+    ext.href = post.url;
+
+    const meta = h('p', { className: 'article-meta' },
+      ...(post.date ? [h('span', { textContent: post.date })] : []),
+      ...(post.minutes ? [h('span', { textContent: `${post.minutes} MIN READ` })] : []),
+      ...(post.pinned ? [h('b', { textContent: 'PINNED' })] : []));
+    const body = h('div', { className: 'article-body' });
+    body.innerHTML = post.html;
+    const foot = h('footer', { className: 'article-foot' },
+      h('a', { className: 'ul', href: '#writing', textContent: '← ALL WRITING' }),
+      h('a', { className: 'ul', href: post.url, target: '_blank', rel: 'noopener', textContent: 'READ ON HEY WORLD ↗' }));
+
+    $('#article').replaceChildren(
+      h('header', { className: 'article-head' }, meta, h('h1', { textContent: post.title })),
+      body,
+      foot);
+    $('#writing-list').hidden = true;
+    $('#article').hidden = false;
+    $('#writing-scroll').scrollTop = 0;
   }
 
   /* ---- Routes ---- */
@@ -426,6 +558,7 @@
     const overlay = (key === 'work' && slug) || key === 'writing' || key === 'resume';
     if (!overlay) {
       pushed = false;
+      subNav = false;
       hide();
       if (key === 'chat') {
         goTo(0);
@@ -434,7 +567,8 @@
       }
       return goTo(Math.max(0, keys.indexOf(key)), false, !first);
     }
-    pushed = !first;
+    if (over) subNav = true;
+    else pushed = !first;
     if (key === 'work') {
       if (first) goTo(keys.indexOf('work'), true);
       const c = await getWork().then((w) => w[slug]).catch(() => null);
@@ -448,7 +582,19 @@
       if (frame && !frame.getAttribute('src')) frame.src = frame.dataset.src;
       show($('#resume'));
     } else {
-      paintPosts();
+      const list = await getPosts().catch(() => null);
+      if (location.hash !== hash) return;
+      if (slug) {
+        const post = list && list.find((p) => p.slug === slug);
+        if (post && post.html) {
+          showWritingArticle(post);
+          show($('#writing'));
+        } else {
+          location.replace('/paper.html' + hash);
+        }
+        return;
+      }
+      showWritingList(list);
       show($('#writing'));
     }
   }
@@ -579,21 +725,172 @@
   botFace('idle');
   botTo($('#log .md-h'));
 
+  // A suggested prompt asks itself; a row of /help runs its command.
   log.addEventListener('click', (e) => {
-    if (!e.target.matches('[data-ask]')) return;
-    $('#q').value = e.target.textContent;
+    const b = e.target.closest('[data-ask], [data-run]');
+    if (!b) return;
+    $('#q').value = b.dataset.run || b.textContent;
     $('#ask').requestSubmit();
   });
 
+  /* ---- Slash commands ----
+     Typed into the chat box. They run in the page, with no call to the API (the chat has
+     a daily token ceiling), except the PROMPTS, which are canned questions sent like a
+     typed one. /help lists the everyday ones; /help --all adds the easter eggs. Output is
+     ordinary numbered lines (`.o-line`), so it reads as the same terminal. ⚠️ The log is set in
+     JetBrains Mono, whose glyph subset has ↑↓→↗ and ─│└├ but no ♥, › or …: keep to those. */
+
+  const PROMPTS = {
+    '/hot-take': ['one design opinion, held loosely', 'Give me one design hot take you actually believe. Keep it short.'],
+    '/roast': ['I roast my own portfolio', 'Roast your own portfolio site. Be honest and keep it short.'],
+    '/eli5': ['design systems, for a five-year-old', 'Explain design systems like I’m five.'],
+    '/advice': ['one thing for junior designers', 'What’s one piece of advice you’d give a junior designer?'],
+  };
+  const GO = { '/work': ['the selected work', '#work'], '/writing': ['the posts', '#writing'], '/resume': ['the CV', '#resume'], '/contact': ['get in touch', '#contact'] };
+
+  // A hash that is already current fires no hashchange, so route it by hand.
+  const open = (hash) => (location.hash === hash ? route() : (location.hash = hash));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // One numbered line of output; parts are strings, or [text, className] for a span.
+  const out = (...parts) => {
+    const el = h('p', { className: 'o-line' }, ...parts.map((x) => (Array.isArray(x) ? h('span', { className: x[1], textContent: x[0] }) : x)));
+    log.append(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  };
+  // A /help row: a button that runs it, laid out like the suggested prompts.
+  const row = (cmd, what) => {
+    const el = h('p', { className: 'cmd' }, h('button', { type: 'button' }, h('b', { textContent: cmd }), h('span', { textContent: what })));
+    el.firstChild.dataset.run = cmd;
+    log.append(el);
+    return el;
+  };
+
+  function help(all) {
+    out(['Commands:', 'o-dim']);
+    row('/whoami', 'who is on the other end');
+    Object.entries(GO).forEach(([c, [what]]) => row(c, what));
+    row('/reading', 'the last book I finished');
+    row('/lights', 'new light (or /lights off, /lights on)');
+    row('/clear', 'clear the screen');
+    out(['Prompts:', 'o-dim']);
+    Object.entries(PROMPTS).forEach(([c, [what]]) => row(c, what));
+    if (all) {
+      out(['Also:', 'o-dim']);
+      row('/bolt', 'meet Bolt Jr');
+      row('/bolt pet', 'be nice to Bolt Jr');
+      row('/coffee', 'brew a cup');
+      row('/sudo hire luke', 'the shortcut');
+      row('/exit', 'leave');
+    } else out(['/help --all for the rest.', 'o-dim']);
+  }
+
+  const LOGO = [' _    __   __ ____', '| |   \\ \\ / /|_  /', '| |__  \\ V /  / / ', '|____|  \\_/  /___|'];
+  function whoami() {
+    LOGO.forEach((l) => out([l, 'o-art']));
+    out(['luke', 'o-key'], '@', ['lukevz.com', 'o-key']);
+    [['role', 'manager, product design at Instinct'], ['team', '5 designers, about 75 engineers'], ['location', 'atlanta, ga'],
+      ['uptime', '10+ years in design'], ['shell', 'figma + code'], ['building', 'Puffin, an iOS fitness app']]
+      .forEach(([k, v]) => out([k.padEnd(10), 'o-key'], v));
+  }
+
+  async function reading() {
+    try {
+      const books = await fetch('/content/more/bookshelf.json').then((r) => r.json());
+      const b = books.filter((x) => x.read && x.readSource === 'read').sort((x, y) => (x.read < y.read ? 1 : -1))[0];
+      if (!b) throw new Error('no dates');
+      const when = new Date(b.read + 'T12:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      out(['last finished  ', 'o-key'], b.title);
+      out(['by             ', 'o-key'], b.author);
+      out(['in             ', 'o-key'], when);
+    } catch {
+      out(['The shelf is out of reach right now.', 'o-dim']);
+    }
+  }
+
+  async function bolt(pet) {
+    const line = out(pet ? 'beep boop <3' : 'Bolt Jr, at your service.');
+    botTo(line);
+    if (pet) return botFace('happy', 2400);
+    for (const f of ['think', 'search', 'talk', 'happy', 'error']) { botFace(f); await wait(800); }
+    botFace('idle');
+  }
+
+  async function coffee() {
+    const line = out('');
+    for (let i = 0; i <= 10; i++) {
+      line.textContent = `brewing [${'#'.repeat(i)}${'.'.repeat(10 - i)}] ${i * 10}%`;
+      await wait(i === 9 ? 900 : 180);
+      if (i === 9) break;   // it never quite gets there
+    }
+    botTo(out('Out of beans. Ask me about Puffin instead.'));
+    botFace('error', 2400);
+  }
+
+  function lights(arg) {
+    const L = window.deckLight;
+    if (!L) return out(['No light to change here: this browser has no WebGL.', 'o-dim']);
+    if (arg === 'off') { L.set(false); return out('Lights off.'); }
+    if (arg === 'on' || !L.on) { L.set(true); if (arg === 'on') return out('Lights on.'); }
+    out('New light. Seed ', [L.reseed().toFixed(2), 'o-key'], '.');
+  }
+
+  async function sudo(arg) {
+    out(['[sudo] password for visitor: ********', 'o-dim']);
+    await wait(700);
+    if (arg !== 'hire luke') return out('visitor is not in the sudoers file. This incident will be reported.');
+    botTo(out('Permission granted.'));
+    botFace('happy', 2400);
+    await wait(900);
+    open('#contact');
+  }
+
+  // Returns true when the line was a command (handled here), false to send it to the chat.
+  async function run(q) {
+    if (/^(sudo\s+)?rm\s+-rf\b/i.test(q)) {
+      botTo(out('Nice try.'));
+      botFace('error', 6000);
+      return true;
+    }
+    if (!q.startsWith('/')) return false;
+    const [cmd, ...rest] = q.toLowerCase().split(/\s+/);
+    const arg = rest.join(' ');
+    if (PROMPTS[cmd]) return false;
+    if (GO[cmd]) { out('opening ', [cmd.slice(1), 'o-key'], ' →'); await wait(400); open(GO[cmd][1]); return true; }
+    switch (cmd) {
+      case '/help': help(arg === '--all' || arg === '-a'); break;
+      case '/whoami': whoami(); break;
+      case '/reading': await reading(); break;
+      case '/lights': lights(arg); break;
+      case '/bolt': await bolt(arg === 'pet'); break;
+      case '/coffee': await coffee(); break;
+      case '/sudo': await sudo(arg); break;
+      case '/exit': out('There is no exit. Scroll ↓'); break;
+      case '/clear':
+        talk.length = 0;
+        log.replaceChildren($('#log .md-h') || '');
+        botTo($('#log .md-h'));
+        botFace('idle');
+        break;
+      default: out([cmd + ': command not found. Try /help', 'o-dim']);
+    }
+    return true;
+  }
+
   $('#ask').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const q = $('#q').value.trim();
+    const typed = $('#q').value.trim();
     const send = $('#ask button');
-    if (!q || send.disabled) return;
+    if (!typed || send.disabled) return;
     send.disabled = true;
     $('#q').value = '';
     log.querySelectorAll('.ai-caret').forEach((n) => n.remove());
-    say('you', q);
+    say('you', typed);
+    if (typed.startsWith('/') || /^(sudo\s+)?rm\s/i.test(typed)) {
+      const done = await run(typed).catch((err) => { console.error('[chat]', err); return true; });
+      if (done) { send.disabled = false; log.scrollTop = log.scrollHeight; return; }
+    }
+    const q = PROMPTS[typed.toLowerCase()]?.[1] || typed;
     talk.push({ role: 'user', content: q });
     const line = say('me', '');
     const body = h('span', {}, h('span', { className: 'ai-think', role: 'status', textContent: 'Thinking' }));

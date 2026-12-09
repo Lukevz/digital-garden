@@ -20,7 +20,7 @@
   <script>
     document.documentElement.classList.add('js');
     window.toPaper = function (hash) {
-      var old = /^#(writing\/.+|(photos|career|resources|bookshelf|gear|appstack|places)(\/.*)?)$/.test(hash);
+      var old = /^#(photos|career|resources|bookshelf|gear|appstack|places)(\/.*)?$/.test(hash);
       if (old) location.replace('/paper.html' + hash);
       return old;
     };
@@ -41,21 +41,22 @@
         <div class="card-scroll"><div class="stage">
           <p class="mono-mark" aria-hidden="true"><span>L</span>VZ</p>
           <div class="intro">
-            <p class="kicker">LUKE VAN ZYL · PRODUCT DESIGN LEADER &amp; SYSTEMS ARCHITECT</p>
+            <p class="kicker">LUKE VAN ZYL · ATLANTA, GA</p>
             <h1>I build design systems and AI workflows that let small teams ship like big ones.</h1>
             <p class="lede">Manager of Product Design at Instinct, former PwC, with 10+ years scaling design ops, enterprise systems, and code-based prototyping. I lead teams, architect infrastructure, and still ship production PRs.</p>
-            <p class="actions"><a class="btn" href="#work">READ THE WORK →</a><a class="ul" href="#resume">RESUME</a><a class="ul" href="#contact">CONTACT</a></p>
+            <p class="actions"><a class="btn" href="#work">READ THE WORK →</a><a class="ul" href="#resume">RESUME</a></p>
           </div>
           <div class="ask glass" id="ask-luke">
-            <div class="bar"><i></i><i></i><i></i><span>ask-luke.md</span></div>
+            <div class="bar"><i></i><i></i><i></i><span>$ luke-cli</span><div class="badge" tabindex="0">EXPERIMENTAL<span class="tip" role="tooltip">Experimental AI — answers may be wrong. Completely for fun and exploration.</span></div></div>
             <div class="log" id="log" role="log" aria-live="polite" tabindex="0" aria-label="Conversation">
-              <p class="md-h"># Ask Luke</p>
-              <p class="sys">An AI version of me, answering from my own notes.</p>
-              <p><button data-ask>What does your team look like?</button></p>
-              <p><button data-ask>How do you use AI in design work?</button></p>
-              <p><button data-ask>What is Puffin?</button></p>
+              <p class="md-h">Ask Luke<span class="sys">An AI version of me, answering from my own notes.</span></p>
+              <p class="help-h">Try asking:</p>
+              <p class="try"><button type="button" data-ask>What does your team look like?</button></p>
+              <p class="try"><button type="button" data-ask>How do you use AI in design work?</button></p>
+              <p class="try"><button type="button" data-ask>What is Puffin?</button></p>
+              <p class="o-line"><span class="o-dim">Or type /help for commands.</span></p>
             </div>
-            <form id="ask"><label for="q">&gt;</label><input id="q" autocomplete="off" maxlength="1000" placeholder="ask about my work" aria-label="Your question"><kbd>⌘K</kbd><button>SEND</button></form>
+            <form id="ask"><label for="q">&gt;</label><input id="q" autocomplete="off" maxlength="1000" placeholder="ask about my work, or /help" aria-label="Your question"><kbd>⌘K</kbd><button>SEND</button></form>
           </div>
         </div></div>
         <footer class="card-foot"><span>01 / HERO</span><button class="hint" data-go="next">SCROLL <span class="bob">↓</span></button></footer>
@@ -115,8 +116,8 @@
           <img class="portrait" src="/images/deck/luke.webp" alt="Luke van Zyl" width="340" height="442">
           <div class="about-copy">
             <h2>Product designer, digital tinkerer, and systems thinker.</h2>
-            <p>I’m Manager of Product Design at Instinct, where four senior designers support about 75 engineers. Before that I spent four years at PwC helping turn a global design system into infrastructure for 300+ product teams. Outside work I build Puffin, a live iOS fitness app, with AI agents as my engineering team.</p>
-            <p class="actions"><a class="ul" href="#resume">RESUME</a><a class="ul" href="https://www.linkedin.com/in/lukevz/" target="_blank" rel="me noopener">LINKEDIN ↗</a><a class="ul" href="https://www.youtube.com/@lukevanzylofficial" target="_blank" rel="me noopener">YOUTUBE ↗</a></p>
+            <p>I’m Manager of Product Design at Instinct, where 5 designers support about 75 engineers. Before that I spent four years at PwC helping turn a global design system into infrastructure for 300+ product teams. Outside work I build Puffin, a live iOS fitness app, with AI agents as my engineering team.</p>
+            <p class="actions"><a class="ul" href="#resume">RESUME</a><a class="ul" href="https://www.linkedin.com/in/lukevz/" target="_blank" rel="me noopener">LINKEDIN ↗</a><a class="ul" href="https://www.youtube.com/@lukevanzylofficial" target="_blank" rel="me noopener">YOUTUBE ↗</a><a class="ul" href="https://x.com/lukevz" target="_blank" rel="me noopener">X ↗</a></p>
           </div>
           <div class="now">
             <h3 class="kicker">NOW</h3>
@@ -130,27 +131,40 @@
         <footer class="card-foot"><span>03 / ABOUT</span><button class="hint" data-go="next">SCROLL <span class="bob">↓</span></button></footer>
       </div>
     </section>
-    <section class="card card--what-i-do" data-card="what-i-do" data-pos="rest" aria-label="What i do">
+    <section class="card card--capabilities" data-card="capabilities" data-pos="rest" aria-label="Capabilities and core skills">
       <div class="card-in">
         <div class="card-scroll"><div class="stage">
-          <p class="eyebrow">04 / WHAT I DO</p>
+          <p class="eyebrow">04 / CAPABILITIES</p>
           <div class="do-head">
-            <h2>What I do, and what it did.</h2>
-            <p>Each capability comes with the number I would point to.</p>
+            <h2>Capabilities &amp; core skills.</h2>
+            <p>Where I create the most leverage—combining design systems, code-based prototyping, and AI workflows.</p>
+            <div class="skills">
+              <h3 class="kicker">CORE SKILLS</h3>
+              <ul>
+                <li>Design Systems</li>
+                <li>Design Ops</li>
+                <li>Figma</li>
+                <li>Next.js &amp; React</li>
+                <li>AI Workflows</li>
+                <li>Prototyping in Code</li>
+                <li>Product Strategy</li>
+                <li>Team Leadership</li>
+              </ul>
+            </div>
           </div>
           <table class="caps">
-            <thead><tr><th scope="col">CAPABILITY</th><th scope="col">WHAT IT LOOKS LIKE</th><th scope="col">EVIDENCE</th></tr></thead>
+            <thead><tr><th scope="col">CAPABILITY</th><th scope="col">IN PRACTICE</th><th scope="col">EVIDENCE</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Design systems</th><td>Tokens, patterns and governance that 300+ product teams adopted.</td><td><strong>0% → 57%</strong><small>Axon adoption across a 1M+ LOC codebase</small></td></tr>
-              <tr><th scope="row">Prototyping in code</th><td>Next.js and Vercel prototypes with Cursor and Claude Code, cutting cycles from weeks to hours.</td><td><strong>Weeks → Hours</strong><small>50+ prototypes in Axon Labs</small></td></tr>
-              <tr><th scope="row">AI workflows</th><td>Custom GPTs and multi-model agent pipelines that give small teams more leverage.</td><td><strong>19:1</strong><small>4 designers ahead of 75 engineers</small></td></tr>
-              <tr><th scope="row">Design leadership</th><td>Mentoring designers, writing playbooks, and partnering with product and engineering.</td><td><strong>~30 people</strong><small>co-led a design and engineering org at PwC</small></td></tr>
-              <tr><th scope="row">Shipping production</th><td>I still open production PRs, and shipped a live iOS app end to end.</td><td><strong>5–10 PRs / week</strong><small>at Instinct</small></td></tr>
-              <tr><th scope="row">Enterprise scale</th><td>Toolchain migrations for 120+ designers across 40+ territories.</td><td><strong>300+ teams</strong><small>served by the PwC design system</small></td></tr>
+              <tr><th scope="row">Design systems</th><td>Tokens, patterns, and governance built to scale across products and engineering teams.</td><td><strong>0% → 57%</strong><small>Axon adoption across a 1M+ LOC codebase</small></td></tr>
+              <tr><th scope="row">Prototyping in code</th><td>Next.js and Vercel prototypes built with Cursor and Claude Code to validate ideas in real software.</td><td><strong>Weeks → Hours</strong><small>50+ prototypes shipped in Axon Labs</small></td></tr>
+              <tr><th scope="row">AI workflows</th><td>Custom GPTs and multi-model agent pipelines that multiply the output of compact teams.</td><td><strong>19:1 ratio</strong><small>4 designers staying ahead of 75 engineers</small></td></tr>
+              <tr><th scope="row">Design leadership</th><td>Mentoring senior designers, writing lightweight playbooks, and partnering across product and engineering.</td><td><strong>~30 people</strong><small>co-led design and engineering org at PwC</small></td></tr>
+              <tr><th scope="row">Shipping production</th><td>Hands-on builder who still opens production PRs and ships native apps end to end.</td><td><strong>5–10 PRs / wk</strong><small>production contributions at Instinct</small></td></tr>
+              <tr><th scope="row">Enterprise scale</th><td>Global toolchain migrations, adoption playbooks, and governance across distributed organizations.</td><td><strong>300+ teams</strong><small>120+ designers across 40+ territories</small></td></tr>
             </tbody>
           </table>
         </div></div>
-        <footer class="card-foot"><span>04 / WHAT I DO</span><button class="hint" data-go="next">SCROLL <span class="bob">↓</span></button></footer>
+        <footer class="card-foot"><span>04 / CAPABILITIES</span><button class="hint" data-go="next">SCROLL <span class="bob">↓</span></button></footer>
       </div>
     </section>
     <section class="card card--how-i-operate" data-card="how-i-operate" data-pos="rest" aria-label="How i operate">
@@ -159,68 +173,56 @@
           <p class="eyebrow">05 / HOW I OPERATE</p>
           <h2 class="sr">How I operate</h2>
           <div class="editor glass">
-            <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>luke-van-zyl — README.md</span></div>
-            <div class="tree" aria-hidden="true"><b>EXPLORER</b><span class="root" style="--d:1">▾ luke-van-zyl</span><span class="" style="--d:2">▾ about</span><span class="" style="--d:3">bio.md</span><span class="on" style="--d:3">README.md</span><span class="" style="--d:2">▾ work</span><span class="" style="--d:3">prototyping-in-code.md</span><span class="" style="--d:3">pwc-design-system.md</span><span class="" style="--d:3">puffin.md</span><span class="" style="--d:2">resume.pdf</span></div>
-            <div class="pane"><div class="tab" aria-hidden="true"><span>README.md <i>×</i></span></div><div class="md"><h3 class="l"><span class="md-h"># LUKE_VAN_ZYL / README.md</span></h3>
-<span class="l"></span>
-<p><span class="l on"><span class="md-x">&gt;</span><span class="md-q"> UI can be automated. How your product feels cannot.</span><i class="cur"></i></span></p>
-<span class="l"></span>
-<p><span class="l">I lead compact, high-leverage design teams building for</span>
-<span class="l">complex, high-stakes environments. We take on less so we</span>
-<span class="l">can give real depth to what we keep. Here is the operating</span>
-<span class="l">system I bring to every team.</span></p>
-<span class="l"></span>
-<h3 class="l"><span class="md-h">## Craft &amp; Product Thinking</span></h3>
-<span class="l"></span>
-<h3 class="l"><span class="md-x">###</span><span class="md-t"> 01 / Own the full experience</span></h3>
-<p><span class="l">The problem doesn't stop at the edge of the Figma file.</span>
-<span class="l">Software, engineering constraints, and physical reality</span>
-<span class="l">(glare on a monitor, a laggy click, a chaotic room at 2am)</span>
-<span class="l">are one problem. Everything the customer encounters, start</span>
-<span class="l">to finish, is ours.</span></p>
-<span class="l"></span>
-<h3 class="l"><span class="md-x">###</span><span class="md-t"> 02 / Get to the root</span></h3>
-<p><span class="l">Users bring us the problem; the solution is ours. A</span>
-<span class="l">request for a specific feature is a clue, not an</span>
-<span class="l">instruction. Our job is to sit in the room, watch the work</span>
-<span class="l">happen, and leave with the problem stated better than we</span>
-<span class="l">found it.</span></p>
-<span class="l"></span>
-<h3 class="l"><span class="md-x">###</span><span class="md-t"> 03 / Make it felt</span></h3>
-<p><span class="l">Excellence should hit the body before it hits the brain.</span>
-<span class="l">Polish isn't the last 5%. It's how software earns trust in</span>
-<span class="l">hard moments. First impressions and micro-details matter.</span></p>
-<span class="l"></span></div></div>
-            <div class="pane pane--2"><div class="tab" aria-hidden="true"><span>README.md <i>×</i></span></div><div class="md"><h3 class="l"><span class="md-x">###</span><span class="md-t"> 04 / Ship it proud, at modern speed</span></h3>
-<p><span class="l">AI and code-based prototyping let small teams move at a</span>
-<span class="l">pace that wasn't possible two years ago. Speed is only an</span>
-<span class="l">advantage if you'd still stand next to a user in a real</span>
-<span class="l">room and put your name on what shipped.</span></p>
-<span class="l"></span>
-<h3 class="l"><span class="md-h">## Team &amp; Operating Cadence</span></h3>
-<span class="l"></span>
-<h3 class="l"><span class="md-x">###</span><span class="md-t"> 05 / Build in public, default to open</span></h3>
-<p><span class="l">Mastery is relational. We share work early, show up</span>
-<span class="l">without disclaimers, and default to public channels so</span>
-<span class="l">context compounds across product and engineering. The</span>
-<span class="l">quality of what we bring our partners, and how we bring</span>
-<span class="l">it, is part of the job.</span></p>
-<span class="l"></span>
-<h3 class="l"><span class="md-x">###</span><span class="md-t"> 06 / Protect the curious mind</span></h3>
-<p><span class="l">Curiosity dies in two ways: never being in the room, and</span>
-<span class="l">never being left alone. I design team rhythms around both:</span>
-<span class="l">the <span class="md-x">*</span><span class="md-e">bottega</span><span class="md-x">*</span> (shared workshops, candid peer critique,</span>
-<span class="l">unfinished questions) and the <span class="md-x">*</span><span class="md-e">studiolo</span><span class="md-x">*</span> (uninterrupted</span>
-<span class="l">maker time, deep focus, no performance).</span></p>
-<span class="l"></span>
-<h3 class="l"><span class="md-x">###</span><span class="md-t"> 07 / Lightweight systems over heavy process</span></h3>
-<p><span class="l">At a 20:1 engineer-to-designer ratio, bureaucracy kills</span>
-<span class="l">momentum. I rely on single-page SOPs, clear milestone</span>
-<span class="l">checklists, and intentional rituals (brief stand-ups,</span>
-<span class="l">design-only jams before cross-functional critique) so the</span>
-<span class="l">system scales without the team becoming a bottleneck.</span></p>
-<span class="l"></span></div></div>
-            <div class="status" aria-hidden="true"><span>⎇ main &nbsp; 0 errors</span><span>Ln 3, Col 54 &nbsp; Spaces: 2 &nbsp; UTF-8 &nbsp; Markdown</span></div>
+            <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span id="ed-title">luke-van-zyl — craft-and-product.md</span></div>
+            <div class="tabs" role="tablist" aria-label="Operating principles">
+              <button type="button" role="tab" aria-selected="true" aria-controls="ed-craft" data-ed-tab="craft">craft-and-product.md</button>
+              <button type="button" role="tab" aria-selected="false" aria-controls="ed-team" data-ed-tab="team">team-and-operating.md</button>
+            </div>
+            <div class="pane" id="ed-craft" role="tabpanel">
+              <div class="md">
+                <p class="md-quote"><span class="md-x">&gt; </span><span class="md-q">UI can be automated. How your product feels cannot.</span><i class="cur" aria-hidden="true"></i></p>
+                <h3><span class="md-h">## Craft &amp; Product Thinking</span></h3>
+                <div class="md-items">
+                  <section>
+                    <h4><span class="md-x">### </span><span class="md-t">01 / Own the full experience</span></h4>
+                    <p>The problem doesn’t stop at the edge of the Figma file. Software, engineering constraints, and physical reality (glare on a monitor, a laggy click, a chaotic room at 2am) are one problem. Everything the customer encounters, start to finish, is ours.</p>
+                  </section>
+                  <section>
+                    <h4><span class="md-x">### </span><span class="md-t">02 / Get to the root</span></h4>
+                    <p>Users bring us the problem; the solution is ours. A request for a specific feature is a clue, not an instruction. Our job is to sit in the room, watch the work happen, and leave with the problem stated better than we found it.</p>
+                  </section>
+                  <section>
+                    <h4><span class="md-x">### </span><span class="md-t">03 / Make it felt</span></h4>
+                    <p>Excellence should hit the body before it hits the brain. Polish isn’t the last 5%. It’s how software earns trust in hard moments. First impressions and micro-details matter.</p>
+                  </section>
+                  <section>
+                    <h4><span class="md-x">### </span><span class="md-t">04 / Ship it proud, at modern speed</span></h4>
+                    <p>AI and code-based prototyping let small teams move at a pace that wasn’t possible two years ago. Speed is only an advantage if you’d still stand next to a user in a real room and put your name on what shipped.</p>
+                  </section>
+                </div>
+              </div>
+            </div>
+            <div class="pane" id="ed-team" role="tabpanel" hidden>
+              <div class="md">
+                <p class="md-quote"><span class="md-x">&gt; </span><span class="md-q">I lead compact, high-leverage design teams. We take on less so we can give real depth to what we keep.</span><i class="cur" aria-hidden="true"></i></p>
+                <h3><span class="md-h">## Team &amp; Operating Cadence</span></h3>
+                <div class="md-items">
+                  <section>
+                    <h4><span class="md-x">### </span><span class="md-t">05 / Build in public, default to open</span></h4>
+                    <p>Mastery is relational. We share work early, show up without disclaimers, and default to public channels so context compounds across product and engineering. The quality of what we bring our partners, and how we bring it, is part of the job.</p>
+                  </section>
+                  <section>
+                    <h4><span class="md-x">### </span><span class="md-t">06 / Protect the curious mind</span></h4>
+                    <p>Curiosity dies in two ways: never being in the room, and never being left alone. I design team rhythms around both: the <span class="md-x">*</span><span class="md-e">bottega</span><span class="md-x">*</span> (shared workshops, candid peer critique, unfinished questions) and the <span class="md-x">*</span><span class="md-e">studiolo</span><span class="md-x">*</span> (uninterrupted maker time, deep focus, no performance).</p>
+                  </section>
+                  <section>
+                    <h4><span class="md-x">### </span><span class="md-t">07 / Lightweight systems over heavy process</span></h4>
+                    <p>At a 20:1 engineer-to-designer ratio, bureaucracy kills momentum. I rely on single-page SOPs, clear milestone checklists, and intentional rituals (brief stand-ups, design-only jams before cross-functional critique) so the system scales without the team becoming a bottleneck.</p>
+                  </section>
+                </div>
+              </div>
+            </div>
+            <div class="status" aria-hidden="true"><span>⎇ main &nbsp; 0 errors</span><span>UTF-8 &nbsp; Markdown</span></div>
           </div>
         </div></div>
         <footer class="card-foot"><span>05 / HOW I OPERATE</span><button class="hint" data-go="next">SCROLL <span class="bob">↓</span></button></footer>
@@ -232,14 +234,91 @@
           <p class="eyebrow">06 / EXPERIENCE</p>
           <h2 class="sr">Experience</h2>
           <ol class="roles">
-            <li><span class="when">2025 — PRESENT</span><div><h3>Instinct Science</h3><p class="meta">MANAGER, PRODUCT DESIGN</p><p>Leading a team of four senior designers supporting 65–75 engineers; built Axon Labs, grew Axon adoption from 0% to 57%, and ship 5–10 PRs a week.</p></div></li>
+            <li><span class="when">2025 — PRESENT</span><div><h3>Instinct Science</h3><p class="meta">MANAGER, PRODUCT DESIGN</p><p>Leading four senior designers supporting 65–75 engineers; built Axon Labs, grew Axon adoption 0% → 57%, and ship 5–10 PRs/wk.</p></div></li>
             <li><span class="when">2021 — 2025</span><div><h3>PwC</h3><p class="meta">SENIOR DESIGNER → DESIGN SYSTEM MANAGER</p><p>Co-led a 30-person design and engineering org serving 300+ product teams across 40+ territories; led the 120+ designer Figma migration.</p></div></li>
-            <li><span class="when">EARLIER</span><div><h3>Blue Corona</h3><p class="meta">SENIOR DESIGNER</p><p>Built modular Figma page and pitch-deck generators that cut design production time by up to 80%.</p></div></li>
+            <li><span class="when">EARLIER</span><div><h3>Blue Corona</h3><p class="meta">SENIOR DESIGNER</p><p>Built Blue Corona’s first design system and modular Figma generators that cut design production time by up to 80%.</p></div></li>
           </ol>
-          <div class="quotes">
-            <h3>WHAT PWC COLLEAGUES SAY</h3>
-            <figure><blockquote>“Luke provided the spark this effort needed... Because of these efforts, which are in addition to Luke’s day-to-day responsibilities, the team was able to complete the research, get leadership approval, set up the libraries, and get the team onboarded in a fairly short amount of time.”</blockquote><figcaption>JAMIE SUTTON <span>· Senior Manager, PwC</span></figcaption></figure>
-            <figure><blockquote>“Luke has been the driving wheel for our smooth transition from Sketch to Figma... We have been able to onboard the entire UX team to a new tool, with confidence that training and support is available.”</blockquote><figcaption>JEREMY WHEAT <span>· Manager, PwC</span></figcaption></figure>
+          <div class="quotes" id="quotes">
+            <div class="quotes-bar">
+              <h3>WHAT COLLEAGUES SAY</h3>
+              <div class="quotes-ctrl">
+                <button type="button" data-quote-step="-1" aria-label="Previous testimonial">←</button>
+                <span id="quote-count">01 / 05</span>
+                <button type="button" data-quote-step="1" aria-label="Next testimonial">→</button>
+              </div>
+            </div>
+            <div class="quote-stage glass">
+              <figure data-quote-panel="0">
+                <div class="quote-body">
+                  <blockquote>
+                    <p>“Luke is the sharpest systems thinker I’ve ever worked with. He thinks about how the whole thing fits together and where the edges are, and he comes prepared with reasoning that drives conversations so stakeholders can quickly make informed decisions. He’s fast, insightful, and thorough. And he doesn’t ask for permission to fix something—by the time you’ve identified a problem, he’s halfway through fixing it.”</p>
+                    <p>“What I trust most about Luke is that his systems thinking doesn’t just apply to design. It’s how he organizes himself across every part of the work. He puts systems in place to streamline his own processes, and he’s always learning and tinkering, constantly reinventing how he approaches something the moment he finds a better way. Because of this, I haven’t been able to give him a project he can’t tackle. The guy is a monster.”</p>
+                    <p>“Beyond all that, he’s humble, kind, and truly a joy to work with. He will elevate any environment he’s in and amplify the team he’s a part of.”</p>
+                  </blockquote>
+                </div>
+                <figcaption>
+                  <img src="/images/testimonials/michael.jpg" alt="Michael Lund" width="44" height="44" loading="lazy">
+                  <div><strong>Michael Lund</strong><span>PRODUCT DESIGNER · WORKED ON THE SAME TEAM</span></div>
+                </figcaption>
+              </figure>
+              <figure data-quote-panel="1" hidden>
+                <div class="quote-body">
+                  <blockquote>
+                    <p>“I have had the absolute pleasure of working with Luke, an incredible design leader who knows design systems inside and out. Luke was the driving force behind our move from Sketch to Figma, guiding the team every step of the way and building out a Figma library that’s both intuitive and powerful. Thanks to his leadership, we now have a design system that’s been adopted across more than 40 territories worldwide—a true testament to the impact of his work.”</p>
+                    <p>“Luke brings so much more than just technical know-how. He’s a pro at managing complex AI projects, collaborating seamlessly with stakeholders, developers, and designers, and always keeping the focus on delivering the best user experience possible. He has a knack for user research and an incredible ability to unite teams around a common goal.”</p>
+                    <p>“Luke’s talent for turning user insights into real, actionable design improvements has made a huge difference in our work. I have no doubt that he’ll continue to make waves and inspire teams.”</p>
+                  </blockquote>
+                </div>
+                <figcaption>
+                  <img src="/images/testimonials/emmanuel.jpg" alt="Emmanuel Idehen" width="44" height="44" loading="lazy">
+                  <div><strong>Emmanuel Idehen</strong><span>SENIOR MANAGER, PWC</span></div>
+                </figcaption>
+              </figure>
+              <figure data-quote-panel="2" hidden>
+                <div class="quote-body">
+                  <blockquote>
+                    <p>“I’ve worked alongside Luke and have observed his impactful contributions to both projects and team dynamics. Luke consistently brings exceptional UX design expertise and excels at building strong relationships with teammates, stakeholders and clients.”</p>
+                    <p>“He has established himself as a trusted expert, particularly when helping others to further up-skill on UX related tools like Figma and creating prototypes that help teams build a shared understanding with their stakeholders and clients. His significant contributions to our widely adopted design system and his leadership as a key member of the team who supports it further highlights the value that he brings.”</p>
+                    <p>“As a UX manager, Luke leads with empathy and humility, earning widespread respect from peers and executive leadership alike. Known for his creativity, technical expertise, honesty, inclusivity and integrity, Luke is very much a valuable member of our team.”</p>
+                  </blockquote>
+                </div>
+                <figcaption>
+                  <img src="/images/testimonials/jamie.jpg" alt="Jamie Sutton" width="44" height="44" loading="lazy">
+                  <div><strong>Jamie Sutton</strong><span>DESIGN DIRECTOR, PWC</span></div>
+                </figcaption>
+              </figure>
+              <figure data-quote-panel="3" hidden>
+                <div class="quote-body">
+                  <blockquote>
+                    <p>“I had the pleasure of bringing Luke onboard my team as a Senior Digital Designer at Blue Corona. I knew immediately from the early days of his tenure that he would play a key role in our team’s success. Luke has a proven record of raw design talent, a forward-thinking understanding of UX/UI best practices, and an innate sense of creativity and innovation. Even more critical, he took initiative to advocate for a transition to Figma and successfully led subsequent team trainings.”</p>
+                    <p>“Luke took this one step further in working alongside another Senior Designer to develop a core set of templates, components, and design assets that would ultimately become Blue Corona’s first ever Design System. Luke is truly a team player and always seeking ways to improve himself and his peers — all the while with a positive attitude! Any future employer can expect an exceptional hire in him.”</p>
+                  </blockquote>
+                </div>
+                <figcaption>
+                  <img src="/images/testimonials/ashley.jpg" alt="Ashley Dischinger" width="44" height="44" loading="lazy">
+                  <div><strong>Ashley Dischinger</strong><span>SENIOR TECHNICAL PROJECT MANAGER, RED VENTURES · MANAGED LUKE</span></div>
+                </figcaption>
+              </figure>
+              <figure data-quote-panel="4" hidden>
+                <div class="quote-body">
+                  <blockquote>
+                    <p>“Luke has been the driving wheel for our smooth transition from Sketch to Figma. Starting with gathering feedback on the team’s needs and goals, working with the designers to build in parallel a library for Figma, while creating ongoing training guides and workshops.”</p>
+                    <p>“We have been able to onboard the entire UX team to a new tool, with confidence that training and support is available. This move will improve the overall quality of our product deliverables and upskill the entire team.”</p>
+                  </blockquote>
+                </div>
+                <figcaption>
+                  <span class="quote-init" aria-hidden="true">JW</span>
+                  <div><strong>Jeremy Wheat</strong><span>MANAGER, PWC</span></div>
+                </figcaption>
+              </figure>
+            </div>
+            <div class="quote-tabs" role="tablist" aria-label="Testimonials">
+              <button type="button" role="tab" aria-selected="true" data-quote-tab="0"><img src="/images/testimonials/michael.jpg" alt="" width="28" height="28" loading="lazy"><span>Michael Lund</span></button>
+              <button type="button" role="tab" aria-selected="false" data-quote-tab="1"><img src="/images/testimonials/emmanuel.jpg" alt="" width="28" height="28" loading="lazy"><span>Emmanuel Idehen</span></button>
+              <button type="button" role="tab" aria-selected="false" data-quote-tab="2"><img src="/images/testimonials/jamie.jpg" alt="" width="28" height="28" loading="lazy"><span>Jamie Sutton</span></button>
+              <button type="button" role="tab" aria-selected="false" data-quote-tab="3"><img src="/images/testimonials/ashley.jpg" alt="" width="28" height="28" loading="lazy"><span>Ashley Dischinger</span></button>
+              <button type="button" role="tab" aria-selected="false" data-quote-tab="4"><span class="quote-init" aria-hidden="true">JW</span><span>Jeremy Wheat</span></button>
+            </div>
           </div>
         </div></div>
         <footer class="card-foot"><span>06 / EXPERIENCE</span><button class="hint" data-go="next">SCROLL <span class="bob">↓</span></button></footer>
@@ -254,7 +333,7 @@
             <p>Looking for a design leader who can scale systems, mentor teams, and build in the AI era? Full code, Figma, and architecture walkthroughs are available live.</p>
             <!-- The design has "EMAIL ME" first. There is no public address in the
                  repo, so LinkedIn stands in until Luke picks one. -->
-            <p class="actions"><a class="btn" href="https://www.linkedin.com/in/lukevz/" target="_blank" rel="me noopener">MESSAGE ME ON LINKEDIN</a><a class="ul" href="#resume">RESUME (PDF)</a></p>
+            <p class="actions"><a class="btn" href="https://www.linkedin.com/in/lukevz/" target="_blank" rel="me noopener">MESSAGE ME ON LINKEDIN</a><a class="ul" href="https://x.com/lukevz" target="_blank" rel="me noopener">X ↗</a><a class="ul" href="#resume">RESUME (PDF)</a></p>
           </div>
           <p class="copyright">© 2026 LUKE VAN ZYL</p>
         </div></div>
@@ -266,7 +345,7 @@
     <!-- One sheet of moving light over the whole desk, cards included (js/light.js). -->
     <canvas class="light" id="light" aria-hidden="true"></canvas>
 
-    <nav class="rail" aria-label="Cards"><button data-go="0" aria-label="Hero" aria-current="true"><i></i>01</button><button data-go="1" aria-label="Selected work"><i></i>02</button><button data-go="2" aria-label="About"><i></i>03</button><button data-go="3" aria-label="What i do"><i></i>04</button><button data-go="4" aria-label="How i operate"><i></i>05</button><button data-go="5" aria-label="Experience"><i></i>06</button><button data-go="6" aria-label="Contact"><i></i>07</button></nav>
+    <nav class="rail" aria-label="Cards"><button data-go="0" aria-label="Hero" aria-current="true"><i></i>01</button><button data-go="1" aria-label="Selected work"><i></i>02</button><button data-go="2" aria-label="About"><i></i>03</button><button data-go="3" aria-label="Capabilities"><i></i>04</button><button data-go="4" aria-label="How i operate"><i></i>05</button><button data-go="5" aria-label="Experience"><i></i>06</button><button data-go="6" aria-label="Contact"><i></i>07</button></nav>
 
     <nav class="dock" aria-label="Elsewhere">
       <div><span class="dock-h">BUILDING</span><a href="https://www.startpuffin.com/" target="_blank" rel="noopener"><span class="ic"><img src="/images/deck/puffin.webp" alt=""></span><span class="lb">Puffin’</span></a><a href="https://studiolo.digital" target="_blank" rel="noopener"><span class="ic"><img src="/images/deck/studiolo.webp" alt=""></span><span class="lb">Studiolo</span></a></div>
@@ -278,20 +357,25 @@
   <!-- The two things that open over the desk. Each zooms out of whatever was
        clicked (js/deck.js, "Overlays"). -->
   <div class="over over--case" id="case" role="dialog" aria-modal="true" aria-label="Case study" tabindex="-1" hidden>
-    <div class="beams" aria-hidden="true"><i style="--x:94;--y:-17;--w:15;--h:110;--a:0.2;--b:1.4"></i><i style="--x:113;--y:-26;--w:13;--h:110;--a:0.12;--b:1.8"></i><i class="violet" style="--x:129;--y:-12;--w:16;--h:100;--a:0.08;--b:2"></i><i style="--x:77;--y:4;--w:11;--h:90;--a:0.07;--b:2.2"></i><i style="--x:-20;--y:42;--w:12;--h:80;--a:0.1;--b:1.6"></i><i class="mint" style="--x:-2;--y:56;--w:10;--h:70;--a:0.06;--b:2"></i><i style="--x:42;--y:72;--w:16;--h:50;--a:0.05;--b:2.4"></i></div>
     <header class="over-bar"><button data-close>BACK TO DESK</button><span id="crumb"></span></header>
     <div class="view" id="view"><article class="world" id="world"></article></div>
     <nav class="steps" id="steps" aria-label="Case study sections"></nav>
   </div>
 
   <div class="over over--writing" id="writing" role="dialog" aria-modal="true" aria-label="Writing" tabindex="-1" hidden>
-    <div class="blobs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <header class="over-bar"><button data-close>BACK TO DESK</button><span>WRITING</span></header>
-    <div class="posts"><h2>Writing</h2><p class="kicker">FROM WORLD.HEY.COM/LDVZ</p><div id="posts"></div></div>
+    <header class="over-bar"><button id="writing-back" data-close>BACK TO DESK</button><span id="writing-crumb">WRITING</span><a class="over-act" id="writing-ext" href="https://world.hey.com/ldvz" target="_blank" rel="noopener">HEY WORLD ↗</a></header>
+    <div class="posts" id="writing-scroll">
+      <div class="writing-list" id="writing-list">
+        <p class="eyebrow">WRITING · WORLD.HEY.COM/LDVZ</p>
+        <h2>Writing</h2>
+        <p class="writing-sub">Essays, yearly reviews, and notes on tools and systems.</p>
+        <div id="posts"></div>
+      </div>
+      <article class="article" id="article" hidden></article>
+    </div>
   </div>
 
   <div class="over over--resume" id="resume" role="dialog" aria-modal="true" aria-label="Resume" tabindex="-1" hidden>
-    <div class="beams" aria-hidden="true"><i style="--x:94;--y:-17;--w:15;--h:110;--a:0.16;--b:1.6"></i><i class="violet" style="--x:120;--y:-14;--w:14;--h:100;--a:0.08;--b:2"></i><i class="mint" style="--x:-8;--y:48;--w:12;--h:70;--a:0.06;--b:2"></i></div>
     <header class="over-bar"><button data-close>BACK TO DESK</button><span>RESUME · 2026</span><a class="over-act" href="/content/luke-van-zyl-resume-2026.pdf" download="Luke-van-Zyl-CV-2026.pdf">DOWNLOAD PDF ↓</a></header>
     <div class="resume-wrap">
       <div class="resume-frame glass">

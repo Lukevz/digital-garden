@@ -37,11 +37,25 @@ means that file.
 - **The light** (`js/light.js`, `#light`) is ONE WebGL canvas over the whole desk, cards
   included, on `mix-blend-mode: screen`: slanted bands wavering like water, bent near the top
   card's edge (`--lens` deep). Reduced motion gets one still frame; no WebGL, the CSS beams.
+  The light is COLOURED: its main bands take the top card's brand colour (the paper site's
+  seven, one per card, blended in OKLab as `deckpos` from js/deck.js moves), the two side bands
+  wander round the palette, and angle, band positions, brightness and hue drift on minute-long
+  periods from a per-visit random seed. Colour lives only in the light: the grounds stay neutral
+  (a per-card text accent was mocked up and passed over). It stops drawing under an overlay.
+- **Reading pages are plain.** The overlays (case study, writing, resume) are the flat `--ground`
+  with no beams, blobs or light, and a neutral glass bar; that was asked for.
 - **Glass:** deck.js appends a `.rim` (a masked, swaying conic gradient) to every `.card` and
   `.glass`. Corners are near square (`--edge-r`) on purpose; a rounded version was passed over.
 - **The dock** is bare icons down the left margin, opposite the card numbers, names on hover;
   under 1240px a bar along the bottom. A text line and a glass pill were the rejected options.
 - **Ask Luke** is a window on the hero (`.ask`), kept simple on purpose. It talks to `api/chat.js` (Turnstile and all; transport from v2's chat).
+- **Slash commands** (js/deck.js, "Slash commands"): typed in the chat box, run in the page with no
+  API call (the token ceiling), except `PROMPTS` (`/hot-take` `/roast` `/eli5` `/advice`), canned
+  questions sent like typed ones. `/help` lists the everyday ones, `/help --all` the easter eggs
+  (`/bolt`, `/coffee`, `/sudo hire luke`, `/exit`; `rm -rf` is caught too). `/lights` drives
+  `window.deckLight` in js/light.js. The three starting suggestions are plain prompts (`.try`), NOT
+  commands; `/help` rows are `.cmd`. Output lines are `.o-line` (`.out` is the outcome card).
+  ⚠️ The log's JetBrains Mono subset has ↑↓→↗ and ─│└├ but no ♥ › …
 - **Bolt Jr** is the chat's mascot (js/deck.js and deck.css, "Bolt Jr"): a 16 × 10 pixel robot
   head drawn as SVG rects (no font, so no glyph subset), ONE element that moves into the
   line-number gutter of whichever line is talking (`.has-bot` hides that line's number).

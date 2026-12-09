@@ -17,6 +17,10 @@
       "maxDuration": 30,
       "includeFiles": "{content/about/**,src/data/now.json,src/data/brain-index.json}"
     },
+    "api/writing.js": {
+      "maxDuration": 10,
+      "includeFiles": "content/hey-world.json"
+    },
     "api/content/list.js": {
       "maxDuration": 10,
       "excludeFiles": "content/photos/collections/**"
