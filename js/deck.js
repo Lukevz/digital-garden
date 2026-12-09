@@ -674,8 +674,8 @@
   };
 
   /* ---- Bolt Jr: the chat's mascot (deck.css, "Bolt Jr") ----
-     A 16 x 10 sprite, drawn as SVG rects so it needs no font. It sits in the gutter of
-     the line that is talking (the heading at rest, then each reply) and its visor acts
+     A 16 x 10 sprite, drawn as SVG rects so it needs no font. It stays big in the
+     header (.ask-head), top-left like a CLI's welcome banner, and its visor acts
      out what the chat is doing. Rows 4 to 7 are the visor: VISOR holds a face per state. */
 
   const BOLT_INK = { w: '#EDEDEF', s: '#9A9AA2', d: '#5A5A62', k: '#0A0A0B', E: '#9CC7B8', A: '#BFB2FF', R: '#D2B9C5' };
@@ -717,13 +717,8 @@
     if (bot.dataset.face !== face) { bot.dataset.face = face; bot.innerHTML = boltSVG(face); }
     if (then) botTimer = setTimeout(() => botFace('idle'), then);
   }
-  function botTo(line) {
-    bot.parentElement?.classList.remove('has-bot');
-    line.classList.add('has-bot');
-    line.prepend(bot);
-  }
   botFace('idle');
-  botTo($('#log .md-h'));
+  $('.ask-head').prepend(bot);
 
   // A suggested prompt asks itself; a row of /help runs its command.
   log.addEventListener('click', (e) => {
@@ -812,8 +807,7 @@
   }
 
   async function bolt(pet) {
-    const line = out(pet ? 'beep boop <3' : 'Bolt Jr, at your service.');
-    botTo(line);
+    out(pet ? 'beep boop <3' : 'Bolt Jr, at your service.');
     if (pet) return botFace('happy', 2400);
     for (const f of ['think', 'search', 'talk', 'happy', 'error']) { botFace(f); await wait(800); }
     botFace('idle');
@@ -826,7 +820,7 @@
       await wait(i === 9 ? 900 : 180);
       if (i === 9) break;   // it never quite gets there
     }
-    botTo(out('Out of beans. Ask me about Puffin instead.'));
+    out('Out of beans. Ask me about Puffin instead.');
     botFace('error', 2400);
   }
 
@@ -842,7 +836,7 @@
     out(['[sudo] password for visitor: ********', 'o-dim']);
     await wait(700);
     if (arg !== 'hire luke') return out('visitor is not in the sudoers file. This incident will be reported.');
-    botTo(out('Permission granted.'));
+    out('Permission granted.');
     botFace('happy', 2400);
     await wait(900);
     open('#contact');
@@ -851,7 +845,7 @@
   // Returns true when the line was a command (handled here), false to send it to the chat.
   async function run(q) {
     if (/^(sudo\s+)?rm\s+-rf\b/i.test(q)) {
-      botTo(out('Nice try.'));
+      out('Nice try.');
       botFace('error', 6000);
       return true;
     }
@@ -871,8 +865,7 @@
       case '/exit': out('There is no exit. Scroll ↓'); break;
       case '/clear':
         talk.length = 0;
-        log.replaceChildren($('#log .md-h') || '');
-        botTo($('#log .md-h'));
+        log.replaceChildren();
         botFace('idle');
         break;
       default: out([cmd + ': command not found. Try /help', 'o-dim']);
@@ -955,11 +948,14 @@
     const q = PROMPTS[typed.toLowerCase()]?.[1] || typed;
     talk.push({ role: 'user', content: q });
     const line = say('me', '');
-    const body = h('span', {}, h('span', { className: 'ai-think', role: 'status', textContent: 'Thinking' }));
+    // The wait is a small Bolt Jr of its own beside "Thinking", not the big one in the
+    // header; rich() replaces the body's children, so the first words take it away.
+    const mini = h('span', { className: 'bolt bolt--sm', ariaHidden: 'true', innerHTML: boltSVG('think') });
+    const think = h('span', { className: 'ai-think', role: 'status', textContent: 'Thinking' });
+    const body = h('span', {}, mini, think);
     line.append(body);
-    botTo(line);
-    botFace('think');
-    const caret = h('span', { className: 'ai-caret is-streaming', 'aria-hidden': 'true' });
+    botFace('idle');
+    const caret = h('span', { className: 'ai-caret is-streaming', ariaHidden: 'true' });
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let text = '';
     let shown = 0;
@@ -1002,7 +998,11 @@
           // api/chat.js sends {status} while it searches the notes, and {error} for a
           // failure after the stream has opened (it can't be an HTTP status by then).
           if (ev.error) throw Object.assign(new Error('chat ' + ev.error.status), { status: ev.error.status });
-          if (ev.status === 'searching' && !text) botFace('search');
+          if (ev.status === 'searching' && !text && mini.dataset.face !== 'search') {
+            mini.dataset.face = 'search';
+            mini.innerHTML = boltSVG('search');
+            think.textContent = 'Searching my notes';
+          }
           text += ev.choices?.[0]?.delta?.content || '';
         }
         if (text && !timer) {
