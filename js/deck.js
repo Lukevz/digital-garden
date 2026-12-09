@@ -69,7 +69,7 @@
 
   // On a phone the scroll decides which section is current, and the URL follows.
   const spy = new IntersectionObserver((seen) => {
-    if (!flat.matches || over) return;
+    if (!flat.matches || over || document.documentElement.classList.contains('chat-open')) return;
     const hit = seen.find((s) => s.isIntersecting);
     if (!hit || /^#(work\/|writing|chat)/.test(location.hash)) return;
     idx = cards.indexOf(hit.target);
@@ -78,6 +78,7 @@
   }, { rootMargin: '-45% 0px -54% 0px' });
 
   flat.addEventListener('change', () => {
+    if (!flat.matches && typeof closeChat === 'function') closeChat(true);
     clearTimeout(restT);
     target = idx;
     atRest();
@@ -839,11 +840,13 @@
       hide();
       if (key === 'chat') {
         goTo(0);
-        if (flat.matches) $('#ask-luke').scrollIntoView({ behavior: first ? 'instant' : 'smooth', block: 'center' });
+        if (flat.matches && typeof openChat === 'function') openChat();
         return $('#q').focus({ preventScroll: true });
       }
+      if (flat.matches && typeof closeChat === 'function') closeChat(true);
       return goTo(Math.max(0, keys.indexOf(key)), false, !first);
     }
+    if (flat.matches && typeof closeChat === 'function') closeChat(true);
     if (over) subNav = true;
     else pushed = !first;
     if (key === 'work') {
@@ -884,6 +887,63 @@
   const talk = [];
   let turnstile;
   let offlineMode = false;
+
+  /* ---- Mobile chat sheet: lock background scroll and pin .ask to visualViewport
+     so iOS Safari never jumps the page when the keyboard animates in/out. ---- */
+  const askToggle = $('#ask-toggle');
+  const rootEl = document.documentElement;
+  let chatSavedY = 0;
+  function syncChatViewport() {
+    if (!rootEl.classList.contains('chat-open')) return;
+    const vv = window.visualViewport;
+    const h = vv ? vv.height : window.innerHeight;
+    const top = vv ? vv.offsetTop : 0;
+    const kbOpen = vv ? (window.innerHeight - vv.height > 120) : false;
+    rootEl.style.setProperty('--vv-h', `${Math.round(h)}px`);
+    rootEl.style.setProperty('--vv-top', `${Math.round(top)}px`);
+    rootEl.style.setProperty('--kb-closed', kbOpen ? '0' : '1');
+    if (window.scrollY !== 0) window.scrollTo(0, 0);
+    log.scrollTop = log.scrollHeight;
+  }
+  function openChat() {
+    if (!flat.matches || rootEl.classList.contains('chat-open')) return;
+    chatSavedY = window.scrollY;
+    document.body.style.top = `${-chatSavedY}px`;
+    rootEl.classList.add('chat-open');
+    if (askToggle) {
+      askToggle.textContent = 'DONE';
+      askToggle.setAttribute('aria-expanded', 'true');
+      askToggle.setAttribute('aria-label', 'Close fullscreen chat');
+    }
+    syncChatViewport();
+    requestAnimationFrame(syncChatViewport);
+  }
+  function closeChat(skipScrollRestore) {
+    if (!rootEl.classList.contains('chat-open')) return;
+    const y = chatSavedY;
+    rootEl.classList.remove('chat-open');
+    rootEl.style.removeProperty('--vv-h');
+    rootEl.style.removeProperty('--vv-top');
+    rootEl.style.removeProperty('--kb-closed');
+    document.body.style.top = '';
+    if (askToggle) {
+      askToggle.textContent = 'EXPAND';
+      askToggle.setAttribute('aria-expanded', 'false');
+      askToggle.setAttribute('aria-label', 'Expand chat');
+    }
+    $('#q').blur();
+    if (!skipScrollRestore) window.scrollTo(0, y);
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncChatViewport);
+    window.visualViewport.addEventListener('scroll', syncChatViewport);
+  }
+  if (askToggle) {
+    askToggle.addEventListener('click', () => {
+      if (rootEl.classList.contains('chat-open')) closeChat();
+      else openChat();
+    });
+  }
 
   function getToken() {
     turnstile ||= new Promise((ok, no) => {
@@ -1006,6 +1066,7 @@
   log.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ask], [data-run]');
     if (!b) return;
+    if (flat.matches) openChat();
     $('#q').value = b.dataset.run || b.textContent;
     $('#ask').requestSubmit();
   });
@@ -1191,9 +1252,15 @@
     closeSlash();
     if (go) $('#ask').requestSubmit();
   }
+  q$.addEventListener('focus', () => { if (flat.matches) openChat(); });
   q$.addEventListener('input', () => { pick = 0; paintSlash(); });
   q$.addEventListener('blur', () => setTimeout(closeSlash, 120));
   q$.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && slash.hidden && rootEl.classList.contains('chat-open')) {
+      e.stopPropagation();
+      closeChat();
+      return;
+    }
     if (slash.hidden) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
