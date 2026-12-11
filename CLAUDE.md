@@ -89,6 +89,17 @@ means that file.
   off `answering` (an answer token went out), not `sseOpen`. A failure after the headers are out
   goes down the stream as `{error:{status}}` (`fail()`), which the deck reads like an HTTP error.
   ⚠️ `rich()` replaces a line's children, so a reply's text lives in its own span beside the bot.
+- **The chat warms up before the first question** (api/chat.js "warm-up", js/deck.js "Warming up").
+  At landing the page POSTs `{mode:"warm"}`: it wakes the function, parses the index and has the
+  local model cache the system prompt + tools (one token, at most once a minute across all
+  visitors, never Gemini). The reply says whether the visitor still needs a Turnstile pass; if so
+  the first pointer-over, focus or keystroke in the window solves it and a second warm sets the
+  cookie, so the question is not bounced with a 403. ⚠️ The warm payload must keep the same system
+  prompt and `TOOLS` as a real first round, or the cached prefix does not match.
+- **Search results are not repeated to the model** (`toolContent()` in api/chat.js). The searches
+  of one round run together, and a note already handed over in full during this answer is left
+  out of later results ("nothing new" if that empties one), so a reworded second search costs
+  little to read. A note cut short by `TOOL_RESULT_MAX_CHARS` does not count as seen.
 - **Placeholders still to fill:** the before/after drawing in
   the case studies, and an email address (LinkedIn stands in on the contact card).
 

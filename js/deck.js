@@ -1013,8 +1013,27 @@
     })).catch(() => null);
   }
 
+  /* Warming up (api/chat.js, "warm-up"). When the page lands, one quiet request wakes
+     the chat's function and puts the model's standing prompt in its cache, and says
+     whether this visitor still has the bot gate to pass. If so, the first sign of a
+     question (pointer over the window, focus, a keystroke) solves Turnstile there and
+     then, so the question itself goes straight through instead of being bounced. */
+  const warm = (turnstileToken) => fetch('/api/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'warm', ...(turnstileToken && { turnstileToken }) }),
+  }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  let landing;
+  let pass;
+  (window.requestIdleCallback || ((f) => setTimeout(f, 600)))(() => { landing ||= warm(); });
+  function prepass() {
+    pass ||= (landing ||= warm())
+      .then((w) => w.pass === false && getToken().then((token) => token && warm(token)));
+  }
+
   // The first message of a session has to carry a token; a cookie covers the rest.
   async function ask(turnstileToken) {
+    // A pass on its way is worth a short wait: it saves sending the question twice.
+    if (pass && !turnstileToken) await Promise.race([pass, new Promise((r) => setTimeout(r, 4000))]);
     const res = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1302,6 +1321,9 @@
   }
   q$.addEventListener('focus', () => { if (flat.matches) rootEl.classList.add('chat-focused'); });
   q$.addEventListener('input', () => { pick = 0; paintSlash(); });
+  q$.addEventListener('focus', prepass, { once: true });
+  q$.addEventListener('input', prepass, { once: true });
+  $('.ask').addEventListener('pointerenter', prepass, { once: true });
   q$.addEventListener('blur', () => {
     rootEl.classList.remove('chat-focused');
     setTimeout(closeSlash, 120);

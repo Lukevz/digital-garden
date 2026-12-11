@@ -796,6 +796,32 @@ async function runTool(name, args, apiKey) {
   }
 }
 
+// What goes back to the model for one tool call. Searches in the same answer keep
+// finding the same notes (two phrasings in one round, or a second round that
+// rewords the first), and every repeat is text the model has to read again before
+// it can write. So a note it has already been handed in full is left out, which
+// also leaves room under the cap for one it has not seen. A search that turns up
+// nothing new says so in a line. A note cut short by the cap is not counted as
+// seen, so it can still come back whole.
+const chunkKey = (r) => `${r.title}\u0000${r.heading || ''}`;
+
+function toolContent(result, seen) {
+  if (!Array.isArray(result?.results) || !result.results.length) {
+    return JSON.stringify(result).slice(0, TOOL_RESULT_MAX_CHARS);
+  }
+  const fresh = result.results.filter(r => !seen.has(chunkKey(r)));
+  if (!fresh.length) {
+    return JSON.stringify({ results: [], note: 'nothing new: every note this search found is already in the results above' });
+  }
+  let end = '{"results":['.length;
+  for (const r of fresh) {
+    end += JSON.stringify(r).length + 1; // the note, then its comma or closing bracket
+    if (end - 1 > TOOL_RESULT_MAX_CHARS) break;
+    seen.add(chunkKey(r));
+  }
+  return JSON.stringify({ results: fresh }).slice(0, TOOL_RESULT_MAX_CHARS);
+}
+
 function stripThinkTags(text) {
   return String(text || '').replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, '').trim();
 }
@@ -1028,6 +1054,7 @@ async function answerWithTools(provider, systemPrompt, conversation, embedApiKey
   const messages = [{ role: 'system', content: systemPrompt }, ...conversation];
   const isOllama = provider.protocol === 'ollama';
   let toolContextChars = 0;
+  const seenChunks = new Set();
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     let remainingMs = null;
@@ -1085,7 +1112,9 @@ async function answerWithTools(provider, systemPrompt, conversation, embedApiKey
 
     messages.push({ role: 'assistant', content: turn.content || '', tool_calls: turn.toolCalls });
     if (onStatus) onStatus('searching');
-    for (const call of turn.toolCalls) {
+    // The calls of one round run together: each search is an embedding round trip,
+    // and the model usually asks for two at once. Results go back in the order asked.
+    const results = await Promise.all(turn.toolCalls.map((call) => {
       let args = {};
       const rawArgs = call.function?.arguments;
       if (rawArgs && typeof rawArgs === 'object') {
@@ -1093,17 +1122,81 @@ async function answerWithTools(provider, systemPrompt, conversation, embedApiKey
       } else if (typeof rawArgs === 'string') {
         try { args = JSON.parse(rawArgs); } catch (e) { /* leave empty */ }
       }
-      const result = await runTool(call.function?.name, args, embedApiKey);
-      let content = JSON.stringify(result);
-      if (content.length > TOOL_RESULT_MAX_CHARS) content = content.slice(0, TOOL_RESULT_MAX_CHARS);
+      return runTool(call.function?.name, args, embedApiKey);
+    }));
+    turn.toolCalls.forEach((call, i) => {
+      const content = toolContent(results[i], seenChunks);
       toolContextChars += content.length;
       messages.push(isOllama
         ? { role: 'tool', tool_name: call.function?.name, content }
         : { role: 'tool', tool_call_id: call.id, name: call.function?.name, content });
-    }
+    });
   }
   // Unreachable: the final round runs without tools and returns above.
   return { errorStatus: 502, errorBody: 'tool loop exhausted', streamed: false };
+}
+
+// ---------- warm-up ----------
+// js/deck.js sends { mode: 'warm' } when the page lands, and again with a Turnstile
+// token at the first sign of a question. It never answers anything. It gets the
+// slow, once-only parts of a first message out of the way before there is one:
+//   - this function instance is awake, with the vault index parsed;
+//   - the local model has the system prompt and tool definitions in its prompt
+//     cache (one token generated; a real question then only pays for itself);
+//   - with a token, the bot gate is passed and the cookie set, so the first
+//     question is not bounced with a 403 and sent twice.
+// The model call is throttled across all visitors (WARM_EVERY_S), carries nothing
+// from the request, and never reaches Gemini, so it is no way round the limits.
+const WARM_KEY = 'chat:warm';
+const WARM_EVERY_S = 60;
+const WARM_TIMEOUT_MS = 8000;
+let memWarmAt = 0;
+
+async function warmLocal(local) {
+  try {
+    const ok = await kv.set(WARM_KEY, '1', { nx: true, ex: WARM_EVERY_S });
+    if (!(ok === 'OK' || ok === true)) return;
+  } catch (e) {
+    if (Date.now() - memWarmAt < WARM_EVERY_S * 1000) return;
+    memWarmAt = Date.now();
+  }
+  // The same system prompt and tools as a real first round, so the prefix matches.
+  const messages = [
+    { role: 'system', content: buildSystemPrompt(loadCoreContext(), loadVoiceExamples()) },
+    { role: 'user', content: 'hi' }
+  ];
+  const payload = local.protocol === 'ollama'
+    ? {
+        model: local.model, stream: false, think: local.think,
+        ...(local.keepAlive ? { keep_alive: local.keepAlive } : {}),
+        options: { temperature: TEMPERATURE, num_predict: 1 },
+        messages, tools: TOOLS
+      }
+    : { model: local.model, temperature: TEMPERATURE, max_tokens: 1, stream: false, messages, tools: TOOLS };
+  try {
+    const r = await callLocal(local, payload, WARM_TIMEOUT_MS);
+    await r.arrayBuffer();
+  } catch (e) { /* a warm-up that fails costs nothing */ }
+}
+
+async function handleWarm(req, res, corsHeaders, body, local) {
+  const ip = clientIp(req);
+  let pass = !TURNSTILE_SECRET || hasValidPass(req.headers.cookie, ip);
+  let passCookie = null;
+  const token = typeof body.turnstileToken === 'string' ? body.turnstileToken.slice(0, 4096) : '';
+  const [verdict] = await Promise.all([
+    !pass && token ? verifyTurnstile(token, ip) : null,
+    local ? warmLocal(local) : null
+  ]);
+  if (verdict === 'ok') { pass = true; passCookie = makePassCookie(ip); }
+  loadIndex();
+  res.writeHead(200, {
+    ...corsHeaders,
+    ...(passCookie ? { 'Set-Cookie': passCookie } : {}),
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store'
+  });
+  res.end(JSON.stringify({ pass }));
 }
 
 export default async function handler(req, res) {
@@ -1147,6 +1240,11 @@ export default async function handler(req, res) {
   } catch (e) {
     res.writeHead(400, { ...corsHeaders, 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'invalid JSON body' }));
+    return;
+  }
+
+  if (body.mode === 'warm') {
+    await handleWarm(req, res, corsHeaders, body, local);
     return;
   }
 
