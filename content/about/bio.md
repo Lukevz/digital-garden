@@ -21,6 +21,10 @@ Atlanta, GA.
 
 I'm Manager of Product Design at Instinct Science (https://instinct.vet/), where I lead a team of four other designers (five of us total) supporting 65+ engineers across veterinary software products. Before Instinct I spent four years at PwC co-leading AppKit, PwC's global design system serving 300+ product teams. Outside work I build Puffin' (https://www.startpuffin.com/), a live iOS and Apple Watch fitness app, and Studiolo (https://studiolo.digital), a personal reference library app.
 
+## Education
+
+Kennesaw State University, Bachelor of Business Administration.
+
 ## How I'd describe myself in 3 sentences
 
 I'm a product design leader with 10+ years of experience scaling design systems, AI-assisted prototyping, and design-to-code workflows. My brain is wired for pattern recognition: I'm always looking for the shared systems, abstractions, and lightweight workflows that let small teams ship like big ones. I lead teams, architect infrastructure, and still ship production PRs every week.
