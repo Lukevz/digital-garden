@@ -1,16 +1,15 @@
-/* The light on the desk (#light): slanted bands of it, wavering as if through
+/* The light on the page (#light): slanted bands of it, wavering as if through
  * water, drawn over everything with `mix-blend-mode: screen`, so one light falls
- * across the background and the cards alike. The top card is a slab of glass in
- * it: near that card's edge the bands bend and gather, like a lens.
+ * across the entire full-bleed scrolling site.
  *
- * The light is coloured. Its main bands take the top card's brand colour, blended
- * through OKLab as the scroll deals the cards (js/deck.js tells it where the deck is,
- * `deckpos`), and the two side bands wander through the palette on their own. Over
- * that, everything drifts slowly and differently on each visit (a random seed): the
- * bands' angle, where each band sits, how bright it is, the hue of the main colour.
- * The periods are a minute and more, so it reads as the room changing, not motion.
- * The card grounds stay neutral; the colour is only ever in the light.
- * No WebGL, and the still CSS beams underneath are what's left. */
+ * The light is coloured. Its main bands take the current section's brand colour,
+ * blended through OKLab as the scroll moves down the page (js/deck.js tells it where
+ * the viewport is, `deckPos`), and the two side bands wander through the palette on
+ * their own. Over that, everything drifts slowly and differently on each visit (a
+ * random seed): the bands' angle, where each band sits, how bright it is, the hue
+ * of the main colour. The periods are a minute and more, so it reads as the room
+ * changing, not motion. The grounds stay neutral; the colour is only ever in the
+ * light. No WebGL, and the still CSS beams underneath are what's left. */
 (() => {
   const cv = document.getElementById('light');
   const gl = cv.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
@@ -20,7 +19,7 @@
 
   const FRAG = `
   precision highp float;
-  uniform vec2 R; uniform float T, Q, E, S; uniform vec4 C; uniform vec3 A, M, N;
+  uniform vec2 R; uniform float T, Q, E, S, L, G; uniform vec4 C; uniform vec3 A, M, N, W;
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p){
     vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -31,7 +30,7 @@
   float band(float u, float at, float w){ float d = (u - at) / w; return exp(-d * d); }
   vec3 light(vec2 p){
     p.x += .8 - .5 * R.x / R.y;
-    float ang = .698 + .16 * drift(.012, 0.);   // 40 degrees, give or take 4.5
+    float ang = G + .16 * drift(.012, 0.);
     float ca = cos(ang), sa = sin(ang);
     float u = p.x * ca - p.y * sa, v = p.x * sa + p.y * ca;
     float big = noise(vec2(u * 1.5 + T * .05, v * 1.1 - T * .07)) - .5;
@@ -41,7 +40,7 @@
     float d1 = .12 * drift(.015, 7.), d2 = .1 * drift(.019, 13.), d3 = .1 * drift(.013, 19.);
     float g1 = 1. + .6 * drift(.021, 23.), g2 = 1. + .7 * drift(.017, 29.), g3 = 1. + .8 * drift(.023, 31.);
     vec3 c = A * (.20 * g1 * band(u, .56 + s + d1, .075) + .10 * g2 * band(u, .80 - s + d2, .06) + .06 * g3 * band(u, .33 - s + d3, .06)) * down;
-    c += vec3(.95, 1., 1.) * .10 * band(u, -.66 - s - d3, .07) + M * .045 * g3 * band(u, -.50 + s + d2, .08);
+    c += W * .10 * band(u, -.66 - s - d3, .07) + M * .045 * g3 * band(u, -.50 + s + d2, .08);
     c += N * .09 * g2 * band(u, .93 + s - d1, .09) * down;
     c += A * .05 * band(u, -.2 + s * 2., .07);
     float ripple = 1. - abs(2. * noise(vec2(u * 9. + T * .1, v * 3.2 - T * .16)) - 1.);
@@ -60,8 +59,10 @@
       float lit = max(abs(dot(n, vec2(cos(a), sin(a)))), 0.);
       c += pow(t, 5.) * (.025 + .16 * lit * lit) * vec3(.93, .95, 1.);
     } else c = light(px / R.y);
-    // A fine grain over the light (kept on purpose; it also hides banding in the dark ramps).
-    gl_FragColor = vec4(c + (hash(gl_FragCoord.xy) - .5) / 160., 1.);
+    float grain = (hash(gl_FragCoord.xy) - .5) / 160.;
+    // Night: additive light on black (screen). Morning/Afternoon: tinted shafts on white (multiply).
+    vec3 outc = L > .5 ? clamp(vec3(1.) - c * 1.15, .64, 1.) + grain * .6 : c + grain;
+    gl_FragColor = vec4(outc, 1.);
   }`;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const pr = gl.createProgram();
@@ -76,12 +77,22 @@
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const U = Object.fromEntries(['R', 'T', 'Q', 'E', 'S', 'C', 'A', 'M', 'N'].map((k) => [k, gl.getUniformLocation(pr, k)]));
+  const U = Object.fromEntries(['R', 'T', 'Q', 'E', 'S', 'L', 'G', 'C', 'A', 'M', 'N', 'W'].map((k) => [k, gl.getUniformLocation(pr, k)]));
 
   /* ---- Colour ----
-   * The brand colours (the paper site's monogram, Figma node 31:217), one per card in
-   * deck order. Blended in OKLab, so blue to pink doesn't pass through grey. */
-  const BRAND = ['#91c3d8', '#d3aad0', '#eb7d95', '#f8c4ae', '#94cecb', '#e0d6ab', '#aed8a6'];
+   * Three time-of-day palettes (Atlanta time: morning, afternoon, night), each seven colours
+   * blended in OKLab. Night uses the original paper-site monogram pastels on screen; morning
+   * (crisp cool daylight) and afternoon (warm golden hour) compute absorption tints for multiply. */
+  const PALETTES = {
+    night: ['#91c3d8', '#d3aad0', '#eb7d95', '#f8c4ae', '#94cecb', '#e0d6ab', '#aed8a6'],
+    morning: ['#4a7c9b', '#5c8aa6', '#64748b', '#476c8a', '#5b8291', '#52718c', '#4f7b82'],
+    afternoon: ['#c8923e', '#b8863b', '#a87c44', '#c49a52', '#9e7b4f', '#b58b48', '#ad8446'],
+  };
+  const MODE = {
+    night: { light: 0, angle: 0.698, wash: [0.95, 1, 1] },
+    morning: { light: 1, angle: 0.56, wash: [0.16, 0.08, 0.02] },
+    afternoon: { light: 1, angle: 0.86, wash: [0.02, 0.12, 0.28] },
+  };
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
   function toLab(h) {
@@ -98,20 +109,29 @@
     return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
       .map((c) => Math.min(1, Math.max(0, gam(c))));
   }
-  const LAB = BRAND.map(toLab);
-  const mixLab = (i, j, k) => LAB[i].map((x, n) => x + (LAB[j][n] - x) * k);
+  const LABS = Object.fromEntries(Object.entries(PALETTES).map(([k, arr]) => [k, arr.map(toLab)]));
+  const themeName = () => {
+    const t = document.documentElement.dataset.theme;
+    return t === 'morning' || t === 'afternoon' ? t : 'night';
+  };
+  const mixLab = (lab, i, j, k) => lab[i].map((x, n) => x + (lab[j][n] - x) * k);
   // Along the deck: clamped at the last card. Round the palette: wraps.
-  const deckAt = (p) => { const i = Math.max(0, Math.min(6, Math.floor(p))); return mixLab(i, Math.min(6, i + 1), Math.min(1, Math.max(0, p - i))); };
-  const roundAt = (p) => { const i = ((Math.floor(p) % 7) + 7) % 7; return mixLab(i, (i + 1) % 7, p - Math.floor(p)); };
+  const deckAt = (lab, p) => { const i = Math.max(0, Math.min(6, Math.floor(p))); return mixLab(lab, i, Math.min(6, i + 1), Math.min(1, Math.max(0, p - i))); };
+  const roundAt = (lab, p) => { const i = ((Math.floor(p) % 7) + 7) % 7; return mixLab(lab, i, (i + 1) % 7, p - Math.floor(p)); };
 
-  // The pastels are too pale to show as light: the chroma is pushed up, then the colour
-  // is scaled so its brightest channel is 1 (as bright as the white it replaces), then
-  // mixed back toward white by `amt`.
+  // Night: push chroma up and scale brightest channel to 1 for additive screen light.
   function asLight([, a, b], amt, turn = 0) {
     const ct = Math.cos(turn), st = Math.sin(turn);
     const rgb = toRgb([0.8, 2.4 * (a * ct - b * st), 2.4 * (a * st + b * ct)]);
     const peak = Math.max(...rgb) || 1;
     return rgb.map((c) => 1 + (c / peak - 1) * amt);
+  }
+  // Morning / Afternoon: return absorption vector (1 - tintedLight) for multiply blending.
+  function asWash([, a, b], amt, turn = 0) {
+    const ct = Math.cos(turn), st = Math.sin(turn);
+    const rgb = toRgb([0.78, 2.0 * (a * ct - b * st), 2.0 * (a * st + b * ct)]);
+    const peak = Math.max(...rgb) || 1;
+    return rgb.map((c) => (1 - c / peak) * amt);
   }
 
   // Each visit starts somewhere else.
@@ -125,13 +145,26 @@
   reseed();
 
   function colour(sec) {
-    const top = deckAt(window.deckPos || 0);
-    // The main colour's hue sways ±0.2 rad over about two minutes.
-    gl.uniform3fv(U.A, asLight(top, 0.8, 0.2 * Math.sin(sec * 0.05 + ph[0])));
-    // The side bands go round the palette, a colour every minute or so, never in step.
+    const mode = themeName();
+    const cfg = MODE[mode];
+    const lab = LABS[mode];
+    gl.uniform1f(U.L, cfg.light);
+    gl.uniform1f(U.G, cfg.angle);
+    gl.uniform3fv(U.W, cfg.wash);
+    const top = deckAt(lab, window.deckPos || 0);
     const round = sec / 70 + 0.8 * Math.sin(sec * 0.021 + ph[1]);
-    gl.uniform3fv(U.M, asLight(roundAt(ph[2] + round), 0.9));
-    gl.uniform3fv(U.N, asLight(roundAt(ph[3] + 3.5 - round * 0.8), 0.9));
+    if (cfg.light) {
+      const gain = mode === 'afternoon' ? 0.58 : 0.62;
+      gl.uniform3fv(U.A, asWash(top, gain, 0.2 * Math.sin(sec * 0.05 + ph[0])));
+      gl.uniform3fv(U.M, asWash(roundAt(lab, ph[2] + round), gain * 0.9));
+      gl.uniform3fv(U.N, asWash(roundAt(lab, ph[3] + 3.5 - round * 0.8), gain * 0.9));
+    } else {
+      // The main colour's hue sways ±0.2 rad over about two minutes.
+      gl.uniform3fv(U.A, asLight(top, 0.8, 0.2 * Math.sin(sec * 0.05 + ph[0])));
+      // The side bands go round the palette, a colour every minute or so, never in step.
+      gl.uniform3fv(U.M, asLight(roundAt(lab, ph[2] + round), 0.9));
+      gl.uniform3fv(U.N, asLight(roundAt(lab, ph[3] + 3.5 - round * 0.8), 0.9));
+    }
   }
 
   function size() {
@@ -140,11 +173,9 @@
     cv.width = Math.round(cv.clientWidth * s); cv.height = Math.round(cv.clientHeight * s);
     gl.viewport(0, 0, cv.width, cv.height);
     gl.uniform2f(U.R, cv.width, cv.height);
-    const c = document.querySelector('.card');
-    const st = getComputedStyle(c);
-    gl.uniform1f(U.E, flat.matches ? 0 : parseFloat(st.getPropertyValue('--lens')) * parseFloat(getComputedStyle(document.documentElement).fontSize));
-    gl.uniform1f(U.Q, parseFloat(st.borderTopLeftRadius) || 0);
-    gl.uniform4f(U.C, c.offsetLeft + c.offsetWidth / 2, c.offsetTop + c.offsetHeight / 2, c.offsetWidth / 2, c.offsetHeight / 2);
+    gl.uniform1f(U.E, 0);
+    gl.uniform1f(U.Q, 0);
+    gl.uniform4f(U.C, 0, 0, 0, 0);
     draw(last);
   }
   let last = 0, raf = 0;
@@ -160,8 +191,9 @@
   function tick(t) { raf = requestAnimationFrame(tick); if (t - last < 30 || covered()) return; last = t; draw(t); }
   let dark = false;   // the chat's /lights off: the still CSS beams instead
   const run = () => { cancelAnimationFrame(raf); if (!still.matches && !dark) raf = requestAnimationFrame(tick); };
-  // Reduced motion draws one still frame, so it is drawn again when the card changes.
+  // Reduced motion draws one still frame, so it is drawn again when the card or theme changes.
   addEventListener('deckpos', () => { if (still.matches) draw(last); });
+  addEventListener('decktheme', () => { if (!dark) draw(last); });
   new ResizeObserver(size).observe(cv);
   still.addEventListener('change', run);
   size(); run();

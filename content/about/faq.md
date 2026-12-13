@@ -54,7 +54,11 @@ LinkedIn (linkedin.com/in/lukevz) or X (@lukevz) — either works. If it's somet
 
 ## Q — What's this site built with?
 
-Vanilla HTML/CSS/JS. No framework. The homepage is a dark card deck with a WebGL drifting light layer, and Ask Luke runs on Qwen4 (`qwen4:35b-a3b-nvfp4`) hosted on my M5 Max Mac Studio through a Cloudflare Tunnel, grounded in my own markdown notes. If it gets something wrong, DM me and I'll fix the source.
+Vanilla HTML/CSS/JS. No framework. The homepage is a split-screen workspace with the `lvz` terminal on the left, launched views on the right, time-of-day themes (`morning`, `afternoon`, `night`), and a WebGL drifting light canvas. If the chat gets something wrong, DM me and I'll fix the source markdown.
+
+## Q — What AI model runs Ask Luke and how does the setup work?
+
+It runs `qwen4:35b-a3b-nvfp4` via Ollama's MLX runner on my M5 Max Mac Studio at home — a Qwen4 Mixture-of-Experts model (35B total / 3B active parameters, 4-bit NVFP4 quantization) that streams quickly on Apple Silicon while keeping queries local and private. Vercel handles the `/api/chat` endpoint, checks Cloudflare Turnstile and Vercel KV rate limits/concurrency slots, and reaches the Studio over a Cloudflare Tunnel locked down with Cloudflare Access service tokens. Answers come from an agentic tool loop running hybrid BM25 + vector search in memory over a build-time JSON index of my markdown notes (`src/data/brain-index.json`), with offline message fallback if the Studio is asleep.
 
 ## Q — What do you think about AI in design?
 

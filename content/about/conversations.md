@@ -45,10 +45,13 @@ Q: what does your team look like?
 A: I lead a team of four other designers, so five of us total supporting 65+ engineers across 8 domain teams. At a roughly 20:1 ratio, heavy process falls apart fast, so we keep things lightweight and prototype straight in code with [Axon Labs](/#work/axon-labs).
 
 Q: what is Puffin?
-A: Puffin' is a live iOS and Apple Watch social fitness app I built solo in 2 to 4 hours a week using a multi-agent AI pipeline instead of human engineers. It's built around crews and story-driven walking challenges instead of guilt and streaks. Full breakdown is [here](/#work/puffin).
+A: [Puffin'](/#work/puffin) is a live iOS and Apple Watch social fitness app I built solo in 2 to 4 hours a week using a multi-agent AI pipeline instead of human engineers. It's built around crews and story-driven walking challenges instead of guilt and streaks.
 
 Q: how do you use AI in design work?
 A: Mostly prototyping straight in code: I built [Axon Labs](/#work/axon-labs) so my team uses Cursor and Claude Code to move from weeks to hours instead of babysitting Figma flows. Day to day I also lean on Wispr Flow for brain dumps and Granola for meeting notes, so AI handles the mechanical stuff while we focus on judgment and taste.
+
+Q: what qwen model is this running on, and how does the setup work?
+A: `qwen4:35b-a3b-nvfp4` on my M5 Max Mac Studio at home via Ollama. Vercel routes `/api/chat` over a Cloudflare Tunnel after Turnstile and KV checks, then searches an in-memory BM25 and vector index built from my markdown notes.
 
 Q: how did you get into UX design?
 A: Honestly it was a long, winding road. I started a Mac tutorial channel on YouTube as a teenager and taught myself design, video, and code from scratch, then did years of freelance and agency work before landing in UX properly at PwC. And so by the time I got the official title, I'd already been doing the work for a decade.

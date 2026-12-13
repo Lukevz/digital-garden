@@ -1,28 +1,31 @@
-/* The card deck (index.html, deck.css).
+/* Full-screen scrolling layout (index.html, deck.css).
  *
- * Seven cards in a stack, dealt off the top by the scroll itself. Every card and every
- * overlay has a hash, so anything on the page can be linked to:
- *   #about … #contact      a card (the hero is the bare URL)
+ * Full-bleed scrolling sections with a full-viewport split hero. Every section
+ * and overlay has a hash, so anything on the page can be linked to:
+ *   #work … #contact       a section (the hero is the bare URL)
  *   #work/<slug>           a case study, from content/work.json
  *   #writing               the posts
- *   #chat                  the hero, with the cursor in the question box
+ *   #chat                  the hero, with the cursor in the question box; Cmd+K goes there
  * Hashes belonging to the paper site go to /paper.html (toPaper, in index.html).
  */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const wide = matchMedia('(min-width: 1240px)');
-  // Phones have no deck: the same sections, full-bleed, on a page that scrolls.
-  // The same query is in deck.css ("Phones").
+  // Phones get the fullscreen chat sheet; under 1040px uses the hamburger drawer.
   const flat = matchMedia('(max-width: 759px), (max-width: 1239px) and (max-height: 500px)');
+  const hasDrawer = matchMedia('(max-width: 1039px), (max-width: 1239px) and (max-height: 500px)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
   const cards = $$('.card');
   const keys = cards.map((c) => c.dataset.card);
-  const rail = $$('.rail button');
+  const views = [$('.hero-main'), ...cards.slice(1)];
+  const deckEl = $('#deck');
+  const dNav = $$('.d-nav a[data-go]');
   const mNav = $$('.m-nav a');
   const desk = $('#desk');
   let idx = 0;
   let over = null;      // the open overlay element
-  let pushed = false;   // it was opened from this page, so Back returns to the desk
+  let pushed = false;   // it was opened from this page, so Back returns to the page
   let subNav = false;   // navigated inside an overlay, so Back shouldn't bounce back into it
 
   const h = (tag, props = {}, ...kids) => {
@@ -31,265 +34,173 @@
     return el;
   };
 
-  /* ---- The deck ---- */
+  /* ---- Compact CLI widget helpers (status banners + inline icons) ---- */
+  const W_ICONS = {
+    check: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.3 2.3 4.7-5"/>',
+    arrow: '<path d="M7 17L17 7"/><path d="M9 7h8v8"/>',
+    alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4.5"/><circle cx="12" cy="16" r=".8" fill="currentColor" stroke="none"/>',
+    spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5V21.5"/>',
+    coffee: '<path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 9.5h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M7 4v2M11 4v2"/>',
+    user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  };
+  const wIcon = (name) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '1.9');
+    s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = W_ICONS[name] || W_ICONS.check;
+    return s;
+  };
+  const setBanner = (el, kind, text, icon) => {
+    el.className = `w-banner is-${kind}`;
+    const lead = kind === 'load' ? h('span', { className: 'w-dot', ariaHidden: 'true' }) : wIcon(icon || (kind === 'ok' ? 'check' : kind === 'info' ? 'arrow' : 'alert'));
+    el.replaceChildren(lead, h('span', { textContent: text }));
+    return el;
+  };
+  const makeBanner = (kind, text, icon) => setBanner(document.createElement('div'), kind, text, icon);
+
+  /* ---- Sections & scroll sync ---- */
 
   function paint() {
-    cards.forEach((c, i) => {
-      const r = i - idx;
-      c.dataset.pos = r < 0 ? 'past' : r > 2 ? 'rest' : r;
-      // On the inside, not the card: a click on a waiting card must still land.
-      $('.card-in', c).inert = !flat.matches && r !== 0;
-    });
-    rail.forEach((b, i) => (i === idx ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    views.forEach((v, i) => v?.classList.toggle('is-view-active', i === idx));
+    dNav.forEach((a) => (Number(a.dataset.go) === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
     mNav.forEach((a, i) => (i === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
-    if (flat.matches) tell(idx);
   }
 
-  // Where the deck is, for js/light.js, which tints the light to the top card.
-  // Desktop tells it from pose() and atRest(); a phone has no pos, only the section.
+  // Where the viewport is, for js/light.js, which tints the light to the current section.
   function tell(p) {
     window.deckPos = p;
     dispatchEvent(new Event('deckpos'));
   }
 
+  function syncLightPos() {
+    if (wide.matches) { tell(idx); return; }
+    const y = scrollY + innerHeight * 0.4;
+    let p = 0;
+    for (let i = 0; i < cards.length - 1; i++) {
+      const a = cards[i].offsetTop;
+      const b = cards[i + 1].offsetTop;
+      if (y >= b) { p = i + 1; continue; }
+      if (y > a) p = i + Math.min(1, Math.max(0, (y - a) / Math.max(1, b - a)));
+      break;
+    }
+    tell(p);
+  }
+
+  let lightRaf = 0;
+  addEventListener('scroll', () => {
+    if (wide.matches || lightRaf) return;
+    lightRaf = requestAnimationFrame(() => {
+      lightRaf = 0;
+      syncLightPos();
+    });
+  }, { passive: true });
+  addEventListener('resize', syncLightPos, { passive: true });
+
+  const secSkel = $('#sec-skel');
+  let skelTimer = 0;
+  let skelCard = null;
+  let pendingSkelStatus = null;
+
+  const skBar = (w, cls = '') => h('div', { className: `sk-bar ${cls}`.trim(), style: w ? `width:${w}` : '' });
+  function buildSkeletonBody(key) {
+    const top = h('div', { className: 'sk-eyebrow' }, h('span', { className: 'sk-dot' }), skBar('', 'sk-bar--eyebrow'));
+    if (key === 'work') {
+      const cardSk = () => h('div', { className: 'sk-card sk-work-card' }, skBar('36%'), skBar('42%', 'sk-bar--title'), skBar('68%'), skBar('16rem', 'sk-pill'));
+      return [top, h('div', { className: 'sk-stack' }, cardSk(), cardSk(), cardSk())];
+    }
+    if (key === 'about') {
+      return [top, h('div', { className: 'sk-about' },
+        h('div', { className: 'sk-square' }),
+        h('div', { className: 'sk-stack' }, skBar('', 'sk-bar--title'), skBar('92%'), skBar('86%'), skBar('64%'), skBar('14rem', 'sk-pill')),
+      )];
+    }
+    if (key === 'capabilities') {
+      return [top, skBar('', 'sk-bar--title'), h('div', { className: 'sk-pills' }, ...[9, 13, 11, 10, 14, 8].map((n) => h('div', { className: 'sk-pill', style: `width:${n}rem` }))),
+        h('div', { className: 'sk-stack' }, skBar('96%'), skBar('88%'), skBar('92%'))];
+    }
+    if (key === 'how-i-operate') {
+      const item = () => h('div', { className: 'sk-card' }, skBar('52%'), skBar('94%'), skBar('78%'));
+      return [top, skBar('', 'sk-bar--title'), h('div', { className: 'sk-grid-2' }, item(), item(), item(), item())];
+    }
+    if (key === 'experience') {
+      const role = () => h('div', { className: 'sk-card' }, skBar('40%'), skBar('72%'), skBar('88%'));
+      return [top, skBar('', 'sk-bar--title'), h('div', { className: 'sk-exp' },
+        h('div', { className: 'sk-stack' }, role(), role()),
+        h('div', { className: 'sk-card', style: 'min-height:36rem;justify-content:space-between' }, h('div', { className: 'sk-stack' }, skBar('95%'), skBar('90%'), skBar('84%')), skBar('45%')),
+      )];
+    }
+    return [top, skBar('', 'sk-bar--display'), h('div', { className: 'sk-stack' }, skBar('54%'), skBar('42%'), h('div', { className: 'sk-pill', style: 'width:18rem' }))];
+  }
+
+  function clearSectionSkeleton(labelDone) {
+    clearTimeout(skelTimer);
+    skelTimer = 0;
+    if (skelCard) {
+      skelCard.classList.remove('is-skel-loading');
+      skelCard = null;
+    }
+    if (secSkel) secSkel.hidden = true;
+    if (pendingSkelStatus) {
+      setBanner(pendingSkelStatus, 'ok', `${labelDone || 'section'} launched`, 'check');
+      pendingSkelStatus = null;
+    }
+  }
+
   function goTo(i, keepHash, smooth) {
     i = Math.max(0, Math.min(cards.length - 1, i));
-    if (flat.matches) {
-      // Same section: an overlay just closed over it, so leave the scroll alone.
-      if (i !== idx) cards[i].scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' });
-      idx = i;
-      paint();
-    } else {
-      target = i;
-      scrubbed = false;
-      clearTimeout(restT);
-      follow(10);
+    clearSectionSkeleton();
+    if (i !== 0 && typeof settleHeroBuild === 'function') settleHeroBuild(true);
+    if (wide.matches) {
+      if (i !== idx && views[i]) views[i].scrollTop = 0;
+    } else if (i !== idx || smooth) {
+      if (i === 0) window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
+      else cards[i].scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' });
     }
+    idx = i;
+    paint();
+    syncLightPos();
     if (!keepHash) history.replaceState(history.state, '', cardURL());
   }
   const cardURL = () => (idx ? '#' + keys[idx] : location.pathname + location.search);
 
-  // On a phone the scroll decides which section is current, and the URL follows.
+  // Scroll decides which section is current on mobile/tablet, and the URL follows.
   const spy = new IntersectionObserver((seen) => {
-    if (!flat.matches || over || document.documentElement.classList.contains('chat-open') || document.documentElement.classList.contains('menu-open')) return;
+    if (wide.matches || over || document.documentElement.classList.contains('chat-open') || document.documentElement.classList.contains('menu-open')) return;
     const hit = seen.find((s) => s.isIntersecting);
-    if (!hit || /^#(work\/|writing|chat)/.test(location.hash)) return;
-    idx = cards.indexOf(hit.target);
+    if (!hit || /^#(work\/|writing|resume)/.test(location.hash)) return;
+    const next = cards.indexOf(hit.target);
+    if (next === 0 && location.hash === '#chat') return;
+    idx = next;
     paint();
     history.replaceState(history.state, '', cardURL());
   }, { rootMargin: '-45% 0px -54% 0px' });
 
-  flat.addEventListener('change', () => {
-    if (!flat.matches && typeof closeChat === 'function') closeChat();
-    if (!flat.matches && typeof closeMenu === 'function') closeMenu();
-    clearTimeout(restT);
-    target = idx;
-    atRest();
-    paint();
-    if (flat.matches) cards[idx].scrollIntoView({ behavior: 'instant' });
-    else scrollTo(0, 0);
+  wide.addEventListener('change', () => {
+    if (wide.matches) {
+      window.scrollTo(0, 0);
+      paint();
+      syncLightPos();
+    } else {
+      if (typeof setCliCollapsed === 'function') setCliCollapsed(false);
+      paint();
+      if (idx) cards[idx].scrollIntoView({ behavior: 'instant' });
+    }
   });
 
-  const canScroll = (dir) => {
-    const s = $('.card-scroll', cards[idx]);
-    return dir > 0 ? s.scrollTop + s.clientHeight < s.scrollHeight - 2 : s.scrollTop > 2;
-  };
-
-  // Nested scrollables (chat log, quote reader, editor pane) scroll before the deck moves.
-  const inLog = (el, dir) => {
-    const l = el.closest('.log, .quote-body, .pane');
-    return l && (dir > 0 ? l.scrollTop + l.clientHeight < l.scrollHeight - 2 : l.scrollTop > 2);
-  };
-
-  /* ---- Scrolling through the deck ----
-   * `pos` is where the deck is, in cards: 2.4 is the third card 40% dealt. The
-   * scroll moves `target` and pos runs after it, so a card goes exactly as far as
-   * it is pushed, and comes back if it is pulled. Nothing plays by itself except
-   * the last bit, squaring the deck up once the scrolling stops. */
-
-  let pos = 0, target = 0;
-  let raf = 0, tickT = 0, rate = 10, restT = 0;
-  let scrubbed = false;   // the scroll moved it, so the URL is owed an update
-  let ready = false;      // until then a move is a jump: deep links aren't dealt to
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const perCard = () => Math.max(380, Math.min(640, innerHeight * 0.6));   // px of scroll
-
-  // The waiting places: down (% of height), scale, brightness, opacity. At rest the
-  // data-pos rules in deck.css hold the cards, so the two have to agree.
-  const PLACES = [[0, 1, 1, 1], [3.5, 0.965, 0.78, 1], [7, 0.93, 0.56, 1], [10, 0.9, 0.4, 0]];
-
-  function pose() {
-    const base = Math.floor(pos);
-    // Slow off the mark, then away: squared, so the card accelerates as it leaves
-    // and there is a little give around every card that is sitting square.
-    const gone = (pos - base) ** 2;
-    cards.forEach((c, i) => {
-      const s = c.style;
-      const r = i - base - gone;
-      s.zIndex = 100 - i;
-      // The card being gone to is never hidden, or it couldn't take the focus yet.
-      s.visibility = i !== idx && (i < base || r >= 3) ? 'hidden' : 'visible';
-      if (i <= base) {
-        const t = i < base ? 1 : gone;
-        s.transform = `translateY(${-112 * t}%) rotate(${-2.4 * t}deg)`;
-        s.filter = 'none';
-        s.opacity = 1;
-        return;
-      }
-      const a = Math.min(2, Math.floor(r)), k = Math.min(1, r - a);
-      const [y, scale, light, op] = PLACES[a].map((v, n) => v + (PLACES[a + 1][n] - v) * k);
-      const peek = (n) => (n ? `var(--peek-${n})` : '0rem');
-      s.transform = `translateY(calc(${y}% + ${peek(a)} * ${1 - k} + ${peek(a + 1)} * ${k})) scale(${scale})`;
-      // Greyscale while it waits; colour comes in as it is brought up (deck.css says so too).
-      s.filter = `brightness(${light}) grayscale(${Math.min(1, r)})`;
-      s.opacity = op;
-    });
-    tell(pos);
-  }
-
-  const unpose = () => cards.forEach((c) => ['z-index', 'visibility', 'transform', 'filter', 'opacity'].forEach((p) => c.style.removeProperty(p)));
-
-  function atRest() {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    pos = target;
-    desk.classList.remove('moving');
-    unpose();
-    if (!flat.matches) tell(pos);
-    // Coming back up, a card shows its end; going on, its beginning.
-    cards.forEach((c, i) => {
-      const sc = $('.card-scroll', c);
-      if (i !== idx) sc.scrollTop = i < idx && i !== 0 ? sc.scrollHeight : 0;
-    });
-    if (scrubbed && !over) history.replaceState(history.state, '', cardURL());
-    scrubbed = false;
-  }
-
-  function follow(speed) {
-    rate = speed;
-    const i = Math.round(target);
-    if (i !== idx || !ready) { idx = i; paint(); }
-    if (!ready || still.matches) { if (target === i) atRest(); return; }
-    if (pos === target && target === i) return;
-    if (raf) return pose();
-    desk.classList.add('moving');
-    pose();
-    tickT = performance.now();
-    raf = requestAnimationFrame(tick);
-  }
-
-  function tick() {
-    const now = performance.now();
-    pos += (target - pos) * (1 - Math.exp(-rate * Math.min(50, now - tickT) / 1000));
-    tickT = now;
-    if (Math.abs(target - pos) < 0.002) {
-      pos = target;
-      if (Number.isInteger(target)) return atRest();
-    }
-    pose();
-    raf = requestAnimationFrame(tick);
-  }
-
-  // `need` is how much of a card has to be dealt for it to carry on when let go.
-  let way = 1;
-  function settle(need) {
-    const base = Math.floor(target), part = target - base;
-    target = part && (way > 0 ? part > need : part > 1 - need) ? base + 1 : base;
-    follow(10);
-  }
-
-  function scrub(px, min, max) {
-    way = Math.sign(px);
-    let to = target + px / perCard();
-    if (min !== undefined) to = Math.max(min, to);
-    if (max !== undefined) to = Math.min(max, to);
-    target = Math.max(0, Math.min(cards.length - 1, to));
-    scrubbed = true;
-    follow(20);
-  }
-
-  // One card per scroll gesture: absorbs trackpad inertia and inner-scroll
-  // spillover so a flick never skips past a card, while still playing the full
-  // pose() reveal transition.
-  let lastWheelT = 0, lastAbs = 0, accum = 0, accumDir = 0;
-  let locked = false, lockedDir = 0, triggerT = 0, innerLocked = false;
-  desk.addEventListener('wheel', (e) => {
-    if (flat.matches || e.ctrlKey || over || !e.deltaY) return;
-    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
-    const now = performance.now(), abs = Math.abs(px), dir = Math.sign(px);
-    const gap = now - lastWheelT;
-    const spike = abs > lastAbs * 1.6 + 12;
-
-    if (gap > 140) {
-      locked = false;
-      innerLocked = false;
-      accum = 0;
-    }
-    lastWheelT = now;
-
-    // Let the chat log or a tall card scroll natively before moving the deck.
-    if (!raf && Number.isInteger(target) && (inLog(e.target, dir) || (e.target.closest('.card-scroll') && canScroll(dir)))) {
-      innerLocked = true;
-      accum = 0;
-      lastAbs = abs;
-      return;
-    }
-
-    e.preventDefault();
-
-    // Absorb leftover inertia after hitting the end of an inner scroll area.
-    if (innerLocked) {
-      if (spike && dir === accumDir) innerLocked = false;
-      else { lastAbs = abs; return; }
-    }
-
-    // Absorb the coasting tail of a swipe that already dealt a card.
-    if (locked) {
-      const canFlip = dir !== lockedDir && now - triggerT > 260;
-      const newSwipe = dir === lockedDir && now - triggerT > 380 && spike;
-      if (!canFlip && !newSwipe) { lastAbs = abs; return; }
-      locked = false;
-      accum = 0;
-    }
-    lastAbs = abs;
-
-    if (dir !== accumDir) { accum = 0; accumDir = dir; }
-    accum += px;
-    if (Math.abs(accum) < 35) return;
-
-    const next = idx + dir;
-    accum = 0;
-    if (next < 0 || next >= cards.length) return;
-    locked = true;
-    lockedDir = dir;
-    triggerT = now;
-    goTo(next);
-  }, { passive: false });
-
-  // Touch: the finger has hold of the card, clamped to one card per drag, and
-  // only if the card was already at that end when it went down.
-  let touch = null;
-  desk.addEventListener('touchstart', (e) => {
-    touch = !flat.matches && !over && !inLog(e.target, 1) && !inLog(e.target, -1) && e.touches.length === 1
-      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, from: idx, down: !!raf || !canScroll(1), up: !!raf || !canScroll(-1), has: false } : null;
-  }, { passive: true });
-  desk.addEventListener('touchmove', (e) => {
-    if (!touch) return;
-    const { clientX: x, clientY: y } = e.touches[0];
-    const dy = touch.y - y;
-    if (!touch.has) {
-      if (Math.hypot(dy, touch.x - x) < 8) return;
-      if (Math.abs(dy) < Math.abs(touch.x - x) || !(dy > 0 ? touch.down : touch.up)) { touch = null; return; }
-      touch.has = true;
-      clearTimeout(restT);
-    }
-    if (e.cancelable) e.preventDefault();
-    touch.y = y;
-    if (dy) scrub(dy, touch.from - 1, touch.from + 1);
-  }, { passive: false });
-  const letGo = () => { if (touch?.has) settle(0.15); touch = null; };
-  desk.addEventListener('touchend', letGo);
-  desk.addEventListener('touchcancel', letGo);
+  flat.addEventListener('change', () => {
+    if (!flat.matches && typeof closeChat === 'function') closeChat();
+  });
+  hasDrawer.addEventListener('change', () => {
+    if (!hasDrawer.matches && typeof closeMenu === 'function') closeMenu();
+  });
 
   let quoteIdx = 0;
   function showQuote(n) {
@@ -311,18 +222,28 @@
     if (qs) return showQuote(quoteIdx + +qs.dataset.quoteStep);
     const b = e.target.closest('[data-go]');
     if (b) {
+      e.preventDefault();
       const to = b.dataset.go;
-      return goTo(to === 'next' ? idx + 1 : to === 'top' ? 0 : +to);
+      return goTo(to === 'next' ? idx + 1 : to === 'top' ? 0 : +to, false, true);
     }
-    const c = e.target.closest('.card');
-    if (c && !flat.matches && cards.indexOf(c) > idx) goTo(cards.indexOf(c));
   });
 
   document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      if (location.hash === '#chat') route(); else location.hash = '#chat';
-      return;
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (location.hash === '#chat') route(); else location.hash = '#chat';
+        return;
+      }
+      if ((e.key === '\\' || e.code === 'Backslash') && wide.matches) {
+        e.preventDefault();
+        if (typeof setCliCollapsed === 'function' && askBox) {
+          const next = !askBox.classList.contains('is-collapsed');
+          setCliCollapsed(next);
+          if (!next) $('#q')?.focus({ preventScroll: true });
+        }
+        return;
+      }
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (over) {
@@ -339,17 +260,6 @@
       return;
     }
     if (e.target.closest('input')) { if (e.key === 'Escape') e.target.blur(); return; }
-    if (flat.matches) return;
-    if (e.key === ' ' && e.target.closest('button, a')) return;
-    const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key];
-    if (dir) {
-      e.preventDefault();
-      if (canScroll(dir)) {
-        const s = $('.card-scroll', cards[idx]);
-        s.scrollBy({ top: dir * (e.key.startsWith('Arrow') ? 90 : s.clientHeight * 0.85), behavior: 'smooth' });
-      } else if (!e.repeat) goTo(idx + dir);
-    } else if (e.key === 'Home') goTo(0);
-    else if (e.key === 'End') goTo(cards.length - 1);
   });
 
   /* ---- Overlays ---- */
@@ -362,15 +272,27 @@
     if (e.target.closest('[data-close]')) close();
   }, true);
 
-  function show(el) {
+  function show(el, beforeOn) {
     if (over === el) return;
     if (over) hide();
     const r = from && from.isConnected && from.getBoundingClientRect();
-    el.style.setProperty('--ox', r ? r.left + r.width / 2 + 'px' : '50%');
-    el.style.setProperty('--oy', r ? r.top + r.height / 2 + 'px' : '50%');
+    const morph = el.id === 'case' && r && r.width > 0 && r.height > 0;
     clearTimeout(el.hideTimer);
     el.hidden = false;
-    el.offsetWidth;               // the small state has to be laid out first
+    beforeOn?.();
+    if (morph) {
+      el.classList.add('over--morph');
+      el.style.setProperty('--clip-t', Math.max(0, r.top) + 'px');
+      el.style.setProperty('--clip-r', Math.max(0, innerWidth - r.right) + 'px');
+      el.style.setProperty('--clip-b', Math.max(0, innerHeight - r.bottom) + 'px');
+      el.style.setProperty('--clip-l', Math.max(0, r.left) + 'px');
+      el.style.setProperty('--clip-rad', getComputedStyle(from).borderRadius || '2px');
+    } else {
+      el.classList.remove('over--morph');
+      el.style.setProperty('--ox', r ? r.left + r.width / 2 + 'px' : '50%');
+      el.style.setProperty('--oy', r ? r.top + r.height / 2 + 'px' : '50%');
+    }
+    el.offsetWidth;               // commit the clipped card frame + camera layout first
     el.classList.add('on');
     el.opener = from;
     over = el;
@@ -385,8 +307,17 @@
     over = null;
     desk.inert = false;
     document.documentElement.classList.remove('locked');
+    if (el.classList.contains('over--morph') && el.opener && el.opener.isConnected) {
+      const r = el.opener.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        el.style.setProperty('--clip-t', Math.max(0, r.top) + 'px');
+        el.style.setProperty('--clip-r', Math.max(0, innerWidth - r.right) + 'px');
+        el.style.setProperty('--clip-b', Math.max(0, innerHeight - r.bottom) + 'px');
+        el.style.setProperty('--clip-l', Math.max(0, r.left) + 'px');
+      }
+    }
     el.classList.remove('on');
-    el.hideTimer = setTimeout(() => { el.hidden = true; }, 450);
+    el.hideTimer = setTimeout(() => { el.hidden = true; }, el.classList.contains('over--morph') ? 580 : 450);
     if (el.opener && el.opener.isConnected) el.opener.focus({ preventScroll: true });
     from = null;
   }
@@ -787,7 +718,7 @@
 
   function showWritingList(list) {
     const back = $('#writing-back');
-    back.textContent = 'BACK TO DESK';
+    back.textContent = '← BACK';
     back.setAttribute('data-close', '');
     back.onclick = null;
     $('#writing-crumb').textContent = 'WRITING';
@@ -833,7 +764,7 @@
   /* ---- Routes ---- */
 
   async function route(first) {
-    if (flat.matches && typeof closeMenu === 'function') closeMenu();
+    if (typeof closeMenu === 'function') closeMenu();
     const hash = location.hash;
     if (window.toPaper(hash)) return;
     const [key, slug] = hash.slice(1).split('/');
@@ -843,7 +774,9 @@
       subNav = false;
       hide();
       if (key === 'chat') {
-        goTo(0);
+        if (wide.matches && typeof setCliCollapsed === 'function') setCliCollapsed(false);
+        if (!wide.matches) goTo(0, true, !first);
+        if (typeof finishCli === 'function') finishCli(false);
         if (flat.matches && typeof openChat === 'function') openChat();
         return $('#q').focus({ preventScroll: true });
       }
@@ -859,8 +792,7 @@
       if (location.hash !== hash) return;
       if (!c || c.soon) { history.replaceState(null, '', '#work'); return route(); }
       paintCase(c);
-      show($('#case'));
-      look(0, true);
+      show($('#case'), () => look(0, true));
     } else if (key === 'resume') {
       const frame = $('#resume-frame');
       if (frame && !frame.getAttribute('src')) frame.src = frame.dataset.src;
@@ -884,7 +816,7 @@
   }
   addEventListener('hashchange', () => route());
 
-  /* ---- Mobile sticky header + hamburger menu ---- */
+  /* ---- Sticky site header + mobile hamburger menu ---- */
   const mHead = $('.m-head');
   const burger = $('#m-burger');
   const mMenu = $('#m-menu');
@@ -893,11 +825,11 @@
   let menuTimer = 0;
   if (mHead && heroLogo) {
     new IntersectionObserver(([entry]) => {
-      mHead.classList.toggle('is-stuck', flat.matches && !entry.isIntersecting && entry.boundingClientRect.top < 0);
+      mHead.classList.toggle('is-stuck', !entry.isIntersecting && entry.boundingClientRect.top < 0);
     }, { threshold: 0 }).observe(heroLogo);
   }
   function openMenu() {
-    if (!mMenu || !flat.matches) return;
+    if (!mMenu || !hasDrawer.matches) return;
     clearTimeout(menuTimer);
     mMenu.hidden = false;
     document.documentElement.classList.add('menu-open');
@@ -920,16 +852,9 @@
       e.preventDefault();
       closeMenu();
       goTo(0, false, true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
     mMenu.addEventListener('click', (e) => {
-      const a = e.target.closest('a');
-      if (!a) return;
-      closeMenu();
-      if (a.dataset.go != null) {
-        e.preventDefault();
-        goTo(Number(a.dataset.go), false, true);
-      }
+      if (e.target.closest('a')) closeMenu();
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !mMenu.hidden) { e.stopPropagation(); closeMenu(); }
@@ -938,11 +863,333 @@
 
   /* ---- Ask Luke: /api/chat, streamed (the transport is v2's js/chat.js) ---- */
 
-  const TURNSTILE_SITE_KEY = '0x4AAAAAAD4EHF7zNz6Hs47_';
+  const heroCard = $('.card--hero');
+  const heroMain = $('.hero-main');
+  const heroSpec = $('.hero-main .spec');
+  const specDimW = $('#spec-dim-w');
+  const specDimH = $('#spec-dim-h');
+  const heroTextNodes = [$('.intro .kicker'), $('.intro h1'), $('.intro .lede')].filter(Boolean);
+  const heroSnapshots = heroTextNodes.map((el) => Array.from(el.childNodes, (n) => n.cloneNode(true)));
+  const askBox = $('#ask-luke');
+  const askSlot = $('.ask-slot');
+  const askTitle = $('#ask-title');
+  const cliBoot = $('#cli-boot');
+  const cliTyped = $('#cli-typed');
+  const cliCaret = $('#cli-caret');
+  const cliStatus = $('#cli-status');
   const log = $('#log');
+  const starterNodes = log ? Array.from(log.children, (n) => n.cloneNode(true)) : [];
+  let startersShown = false;
+  let cliState = 'idle';
+  let autoTyped = false;
+  let pendingHeroStatus = null;
+  const cliTimers = [];
+  const heroTimers = [];
+
+  function appendStarters() {
+    if (startersShown || !log || !starterNodes.length) return;
+    startersShown = true;
+    log.append(...starterNodes.map((n) => n.cloneNode(true)));
+    log.scrollTop = log.scrollHeight;
+  }
+
+  heroSpec?.addEventListener('animationend', (e) => {
+    if (e.target === heroSpec && e.animationName === 'intro-out') {
+      heroCard?.classList.add('is-spec-done');
+    }
+  });
+
+  function restoreHeroText() {
+    heroTextNodes.forEach((el, i) => {
+      el.replaceChildren(...heroSnapshots[i].map((n) => n.cloneNode(true)));
+    });
+    heroCard?.classList.remove('is-streaming', 'is-typing-h1');
+  }
+
+  function settleHeroBuild(markLaunched) {
+    while (heroTimers.length) clearTimeout(heroTimers.pop());
+    restoreHeroText();
+    if (heroCard) {
+      if (markLaunched) heroCard.classList.add('is-launched');
+      heroCard.classList.remove('is-spec-fade');
+      heroCard.classList.add('is-spec-done');
+    }
+    if (pendingHeroStatus) {
+      setBanner(pendingHeroStatus, 'ok', 'hero launched', 'check');
+      pendingHeroStatus = null;
+      appendStarters();
+    }
+  }
+
+  function buildStreamTokens(el, snapshotNodes) {
+    el.textContent = '';
+    const tokens = [];
+    const appendPart = (parent, srcNodes, hostLink) => {
+      for (const src of srcNodes) {
+        if (src.nodeType === 3) {
+          const text = src.nodeValue || '';
+          for (const part of text.match(/([^ \t\r\n]+|[ \t\r\n]+)/g) || []) {
+            if (/^[ \t\r\n]+$/.test(part)) {
+              parent.append(document.createTextNode(part));
+            } else {
+              const sp = h('span', { className: 'st-tok', textContent: part });
+              parent.append(sp);
+              tokens.push([sp, hostLink]);
+            }
+          }
+        } else if (src.nodeType === 1) {
+          if (src.classList?.contains('link-fav')) {
+            parent.append(src.cloneNode(true));
+            continue;
+          }
+          const copy = src.cloneNode(false);
+          if (src.tagName === 'A') copy.classList.add('st-tok');
+          parent.append(copy);
+          appendPart(copy, Array.from(src.childNodes), src.tagName === 'A' ? copy : hostLink);
+        }
+      }
+    };
+    appendPart(el, snapshotNodes, null);
+    return tokens;
+  }
+
+  function runHeroBuild(statusEl, onDone) {
+    while (heroTimers.length) clearTimeout(heroTimers.pop());
+    pendingHeroStatus = statusEl || pendingHeroStatus;
+    if (!heroCard || still.matches || flat.matches) {
+      settleHeroBuild(true);
+      onDone?.();
+      return;
+    }
+    heroCard.classList.remove('is-spec-fade', 'is-spec-done', 'is-launched');
+    void heroCard.offsetWidth;
+    heroCard.classList.add('is-launched', 'is-streaming', 'is-typing-h1');
+
+    if (heroMain) {
+      const r = heroMain.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        if (specDimW) specDimW.textContent = Math.round(r.width) + 'PX';
+        if (specDimH) specDimH.textContent = Math.round(r.height) + 'PX';
+      }
+    }
+
+    const caret = h('span', { className: 'stream-caret', ariaHidden: 'true' });
+    const plans = [
+      { el: heroTextNodes[0], snap: heroSnapshots[0], start: 220, step: 80 },
+      { el: heroTextNodes[1], snap: heroSnapshots[1], start: 480, step: 78, after: () => heroCard?.classList.remove('is-typing-h1') },
+      { el: heroTextNodes[2], snap: heroSnapshots[2], start: 1720, step: 46 },
+    ].filter((p) => p.el && p.snap);
+
+    let endAt = 2900;
+    for (const p of plans) {
+      const tokens = buildStreamTokens(p.el, p.snap);
+      tokens.forEach(([tok, hostLink], ti) => {
+        const at = p.start + ti * p.step;
+        endAt = Math.max(endAt, at);
+        heroTimers.push(setTimeout(() => {
+          if (hostLink) hostLink.classList.add('is-on');
+          tok.classList.add('is-on');
+          tok.after(caret);
+        }, at));
+      });
+      if (p.after) {
+        const doneAt = p.start + tokens.length * p.step + 20;
+        endAt = Math.max(endAt, doneAt);
+        heroTimers.push(setTimeout(p.after, doneAt));
+      }
+    }
+
+    heroTimers.push(setTimeout(() => {
+      caret.remove();
+      restoreHeroText();
+      heroCard?.classList.add('is-spec-fade');
+      if (pendingHeroStatus) {
+        setBanner(pendingHeroStatus, 'ok', 'hero launched', 'check');
+        pendingHeroStatus = null;
+        appendStarters();
+      }
+      botFace('happy', 1400);
+      onDone?.();
+    }, endAt + 120));
+  }
+
+  const cliCollapse = $('#cli-collapse');
+  const cliExpand = $('#cli-expand');
+
+  function setCliCollapsed(on) {
+    if (!askBox || !deckEl) return;
+    const collapsed = !!(on && wide.matches);
+    if (collapsed && cliState !== 'ready') finishCli(false);
+    deckEl.classList.toggle('is-cli-collapsed', collapsed);
+    askBox.classList.toggle('is-collapsed', collapsed);
+    if (cliExpand) cliExpand.hidden = !collapsed;
+  }
+
+  cliCollapse?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setCliCollapsed(true);
+  });
+  cliExpand?.addEventListener('click', () => {
+    setCliCollapsed(false);
+    $('#q')?.focus({ preventScroll: true });
+  });
+
+  function finishCli(focusInput) {
+    while (cliTimers.length) clearTimeout(cliTimers.pop());
+    if (!askBox) return;
+    if (autoTyped) {
+      const inp = $('#q');
+      if (inp) inp.value = '';
+      autoTyped = false;
+    }
+    settleHeroBuild(true);
+    if (log && !log.children.length) appendStarters();
+    else startersShown = true;
+    if (cliState === 'ready') {
+      if (focusInput) $('#q').focus({ preventScroll: true });
+      return;
+    }
+    cliState = 'ready';
+    askBox.classList.remove('is-booting', 'is-compact', 'is-launching');
+    askBox.style.removeProperty('height');
+    if (askTitle) askTitle.textContent = '$ lvz cli';
+    if (cliBoot) cliBoot.hidden = true;
+    if (focusInput) $('#q').focus({ preventScroll: true });
+  }
+
+  function typeLaunchHero() {
+    if (!askBox || cliState !== 'expanding') return;
+    if (idx !== 0) return finishCli(false);
+    cliState = 'typing-cmd';
+    askBox.classList.remove('is-launching');
+    askBox.style.removeProperty('height');
+    const inp = $('#q');
+    const cmd = 'launch hero';
+    if (!inp) return finishCli(false);
+    autoTyped = true;
+    for (let i = 1; i <= cmd.length; i++) {
+      cliTimers.push(setTimeout(() => { inp.value = cmd.slice(0, i); }, i * 52));
+    }
+    cliTimers.push(setTimeout(() => {
+      autoTyped = false;
+      inp.value = '';
+      const statusEl = makeBanner('load', 'building hero layout...');
+      log.append(
+        h('p', { className: 'you', textContent: '> launch hero' }),
+        statusEl,
+      );
+      log.scrollTop = log.scrollHeight;
+      cliState = 'building';
+      runHeroBuild(statusEl, () => { cliState = 'ready'; });
+    }, cmd.length * 52 + 240));
+  }
+
+  function expandCli() {
+    if (!askBox || cliState !== 'booting') return;
+    cliState = 'expanding';
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 10;
+    const endH = wide.matches && askSlot ? askSlot.clientHeight : Math.round(52 * rem);
+    askBox.style.height = askBox.offsetHeight + 'px';
+    askBox.offsetHeight;
+    askBox.classList.remove('is-booting', 'is-compact');
+    askBox.classList.add('is-launching');
+    if (askTitle) askTitle.textContent = '$ lvz cli';
+    if (cliBoot) cliBoot.hidden = true;
+    askBox.style.height = endH + 'px';
+    let done = false;
+    const next = () => {
+      if (done) return;
+      done = true;
+      askBox.removeEventListener('transitionend', onEnd);
+      typeLaunchHero();
+    };
+    const onEnd = (e) => { if (e.propertyName === 'height') next(); };
+    askBox.addEventListener('transitionend', onEnd);
+    cliTimers.push(setTimeout(next, 700));
+  }
+
+  function startCli() {
+    if (!askBox) return;
+    if (restoreChat()) {
+      finishCli(location.hash === '#chat');
+      return;
+    }
+    if (still.matches || location.hash === '#chat' || idx !== 0) {
+      finishCli(location.hash === '#chat');
+      return;
+    }
+    cliState = 'booting';
+    startersShown = false;
+    log?.replaceChildren();
+    askBox.classList.add('is-compact', 'is-booting');
+    if (askTitle) askTitle.textContent = '~ — zsh';
+    if (cliTyped) cliTyped.textContent = '';
+    if (cliStatus) { cliStatus.hidden = true; cliStatus.textContent = ''; }
+    if (cliCaret) cliCaret.hidden = false;
+
+    const steps = [
+      [440, () => { if (cliTyped) cliTyped.textContent = 'l'; }],
+      [570, () => { if (cliTyped) cliTyped.textContent = 'lv'; }],
+      [700, () => { if (cliTyped) cliTyped.textContent = 'lvz'; }],
+      [960, () => {
+        if (cliCaret) cliCaret.hidden = true;
+        if (cliStatus) {
+          cliStatus.textContent = '> launching lvz cli...';
+          cliStatus.hidden = false;
+        }
+        if (askTitle) askTitle.textContent = '$ lvz cli';
+      }],
+      [1340, expandCli],
+    ];
+    for (const [ms, fn] of steps) cliTimers.push(setTimeout(fn, ms));
+    askBox.addEventListener('pointerdown', () => {
+      if (cliState !== 'ready') finishCli(true);
+    }, { once: true });
+    $('#q')?.addEventListener('focus', () => {
+      if (cliState !== 'ready') finishCli(true);
+    }, { once: true });
+  }
+
+  const TURNSTILE_SITE_KEY = '0x4AAAAAAD4EHF7zNz6Hs47_';
+  const CHAT_STORE_KEY = 'lvz_chat_v1';
   const talk = [];
   let turnstile;
   let offlineMode = false;
+
+  function saveChat() {
+    try {
+      if (!talk.length) localStorage.removeItem(CHAT_STORE_KEY);
+      else localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(talk.slice(-40)));
+    } catch {}
+  }
+
+  function clearChat() {
+    try { localStorage.removeItem(CHAT_STORE_KEY); } catch {}
+  }
+
+  function restoreChat() {
+    if (!log) return false;
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(CHAT_STORE_KEY) || 'null'); } catch { return false; }
+    if (!Array.isArray(saved) || !saved.length) return false;
+    const valid = saved.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content);
+    if (!valid.length) return false;
+    talk.length = 0;
+    log.replaceChildren();
+    for (const m of valid) {
+      talk.push(m);
+      if (m.role === 'user') {
+        say('you', m.display || m.content);
+      } else {
+        const line = say('me', '');
+        const body = h('span');
+        line.append(body);
+        rich(body, m.content);
+      }
+    }
+    log.scrollTop = log.scrollHeight;
+    return true;
+  }
 
   /* ---- Mobile chat sheet: pin .ask to visualViewport when expanded without
      setting body to position:fixed (which clips and breaks input focus on iOS). ---- */
@@ -1037,7 +1284,7 @@
     const res = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        messages: talk.slice(-12),
+        messages: talk.slice(-12).map(({ role, content }) => ({ role, content })),
         ...(offlineMode && { mode: 'message' }),
         ...(turnstileToken && { turnstileToken }),
       }),
@@ -1059,21 +1306,74 @@
     return out;
   }
 
+  // Unambiguous named site content that should always be linked on first mention
+  // even if the model outputs it as plain text.
+  const AUTO_LINKS = [
+    { re: /\bAxon Labs\b/gi, href: '#work/axon-labs' },
+    { re: /\bPuffin(?:['’])?(?=\s|[.,!?;:)\]]|$)/g, href: '#work/puffin' },
+    { re: /\bAppKit\b/g, href: '#work/pwc-design-system' },
+  ];
+  const BARE_ROUTE_RE = /(^|[^\w/])(\/#(?:work|writing|photos|career|resume|bookshelf|gear|appstack|resources|places|experience|capabilities|how-i-operate|about|contact)(?:\/[a-z0-9-]+)?)(?=$|[\s.,!?;:)\]])/gi;
+
+  // Auto-link first plain-text mention of canonical site content (skipping routes already linked).
+  function linkPlain(text, linked) {
+    let parts = [text];
+    // Turn any bare /#... site routes into links first.
+    parts = parts.flatMap((part) => {
+      if (typeof part !== 'string') return [part];
+      const segs = [];
+      let at = 0;
+      for (const m of part.matchAll(BARE_ROUTE_RE)) {
+        const start = m.index + m[1].length;
+        const route = m[2];
+        const href = route.slice(1).toLowerCase();
+        segs.push(part.slice(at, start));
+        segs.push(h('a', { href, textContent: route }));
+        linked.add(href);
+        at = start + route.length;
+      }
+      segs.push(part.slice(at));
+      return segs;
+    });
+    for (const rule of AUTO_LINKS) {
+      if (linked.has(rule.href)) continue;
+      let matched = false;
+      parts = parts.flatMap((part) => {
+        if (matched || typeof part !== 'string') return [part];
+        rule.re.lastIndex = 0;
+        const m = rule.re.exec(part);
+        if (!m) return [part];
+        matched = true;
+        linked.add(rule.href);
+        return [
+          part.slice(0, m.index),
+          h('a', { href: rule.href, textContent: m[0] }),
+          part.slice(m.index + m[0].length),
+        ];
+      });
+    }
+    return parts;
+  }
+
   // Markdown links, bare URLs and site routes become links; all else stays text.
   function rich(el, text, tail) {
     const re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/?#[^\s)]+)\)|(https?:\/\/[^\s)]+[^\s).,!?])/g;
-    const out = [];
+    const tokens = [];
+    const linked = new Set();
     let at = 0;
     const src = text.replace(/\*\*(.+?)\*\*/g, '$1');
     for (const m of src.matchAll(re)) {
-      out.push(src.slice(at, m.index));
+      if (m.index > at) tokens.push(src.slice(at, m.index));
       const url = (m[2] || m[3]).replace(/^https?:\/\/(www\.)?lukevz\.com\/?(?=#)/, '').replace(/^\/(?=#)/, '');
       const a = h('a', { href: url, textContent: m[1] || m[3] });
       if (!url.startsWith('#')) { a.target = '_blank'; a.rel = 'noopener'; }
-      out.push(a);
+      else linked.add(url.toLowerCase());
+      tokens.push(a);
       at = m.index + m[0].length;
     }
-    el.replaceChildren(...out, src.slice(at), ...(tail ? [tail] : []));
+    if (at < src.length) tokens.push(src.slice(at));
+    const out = tokens.flatMap((t) => (typeof t === 'string' ? linkPlain(t, linked) : [t]));
+    el.replaceChildren(...out, ...(tail ? [tail] : []));
   }
 
   const say = (cls, text) => {
@@ -1088,7 +1388,7 @@
      header (.ask-head), top-left like a CLI's welcome banner, and its visor acts
      out what the chat is doing. Rows 4 to 7 are the visor: VISOR holds a face per state. */
 
-  const BOLT_INK = { w: '#EDEDEF', s: '#9A9AA2', d: '#5A5A62', k: '#0A0A0B', E: '#9CC7B8', A: '#BFB2FF', R: '#D2B9C5' };
+  const BOLT_INK = { w: 'var(--bolt-w)', s: 'var(--bolt-s)', d: 'var(--bolt-d)', k: 'var(--bolt-k)', E: 'var(--bolt-eye)', A: 'var(--v-blue)', R: 'var(--v-red)' };
   const BOLT_CLS = { E: 'eye', A: 'lt', 1: 'dot', 2: 'dot d2', 3: 'dot d3', 4: 'eq', 5: 'eq q2', 6: 'eq q3' };
   const K = 'kkkkkkkkkk';
   const VISOR = {
@@ -1147,11 +1447,21 @@
 
   const PROMPTS = {
     '/hot-take': ['one design opinion, held loosely', 'Give me one design hot take you actually believe. Keep it short.'],
-    '/roast': ['I roast my own portfolio', 'Roast your own portfolio site. Be honest and keep it short.'],
-    '/eli5': ['design systems, for a five-year-old', 'Explain design systems like I’m five.'],
     '/advice': ['one thing for junior designers', 'What’s one piece of advice you’d give a junior designer?'],
   };
-  const GO = { '/work': ['the selected work', '#work'], '/writing': ['the posts', '#writing'], '/resume': ['the CV', '#resume'], '/contact': ['get in touch', '#contact'] };
+  const VIEWS = {
+    '/hero': ['the intro & overview', 'hero'],
+    '/work': ['selected work & case studies', 'work'],
+    '/about': ['bio & what I’m doing now', 'about'],
+    '/capabilities': ['capabilities & core skills', 'capabilities'],
+    '/operate': ['how I operate', 'how-i-operate'],
+    '/experience': ['roles & colleague testimonials', 'experience'],
+    '/contact': ['get in touch', 'contact'],
+  };
+  const OVERLAYS = {
+    '/writing': ['essays & notes', '#writing'],
+    '/resume': ['the 2026 CV', '#resume'],
+  };
 
   // A hash that is already current fires no hashchange, so route it by hand.
   const open = (hash) => (location.hash === hash ? route() : (location.hash = hash));
@@ -1174,32 +1484,112 @@
   // The commands, in /help's order; the popup over the box lists the same ones.
   const COMMANDS = [
     ['/whoami', 'who is on the other end'],
-    ...Object.entries(GO).map(([c, [what]]) => [c, what]),
+    ...Object.entries(VIEWS).map(([c, [what]]) => [c, what]),
+    ...Object.entries(OVERLAYS).map(([c, [what]]) => [c, what]),
+    ['/theme', 'morning, afternoon, night, or auto'],
     ['/reading', 'the last book I finished'],
-    ['/lights', 'new light (or /lights off, /lights on)'],
     ['/clear', 'clear the screen'],
   ];
   const EXTRAS = [['/bolt', 'meet Bolt Jr'], ['/bolt pet', 'be nice to Bolt Jr'], ['/coffee', 'brew a cup'], ['/sudo hire luke', 'the shortcut'], ['/exit', 'leave']];
   const promptRows = () => Object.entries(PROMPTS).map(([c, [what]]) => [c, what]);
 
+  const appendW = (el) => {
+    log.append(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  };
+  const statusBanner = (kind, text, icon) => appendW(makeBanner(kind, text, icon));
+  const pillBtn = (label, runCmd, extra = '') => {
+    const b = h('button', { type: 'button', className: `w-pill ${extra}`.trim(), textContent: label });
+    if (runCmd) b.dataset.run = runCmd;
+    return b;
+  };
+
   function help(all) {
-    out(['Commands:', 'o-dim']);
-    COMMANDS.forEach(([c, what]) => row(c, what));
-    out(['Prompts:', 'o-dim']);
-    promptRows().forEach(([c, what]) => row(c, what));
-    if (all) {
-      out(['Also:', 'o-dim']);
-      EXTRAS.forEach(([c, what]) => row(c, what));
-    } else out(['/help --all for the rest.', 'o-dim']);
+    const navPills = [
+      ...Object.keys(VIEWS).map((c) => pillBtn(c, c)),
+      ...Object.keys(OVERLAYS).map((c) => pillBtn(c, c)),
+    ];
+    const toolPills = ['/whoami', '/theme', '/reading', '/clear'].map((c) => pillBtn(c, c));
+    const promptPills = Object.keys(PROMPTS).map((c) => pillBtn(c, c));
+    const extraWrap = h('div', { className: 'w-pills', hidden: !all }, ...EXTRAS.map(([c]) => pillBtn(c, c)));
+    const toggle = all ? null : h('button', {
+      type: 'button', className: 'w-pill', textContent: '+ easter eggs',
+      onclick() { extraWrap.hidden = false; toggle.remove(); log.scrollTop = log.scrollHeight; },
+    });
+    appendW(h('div', { className: 'w-card' },
+      h('div', { className: 'w-head' }, wIcon('compass'), h('span', { textContent: 'Quick navigation & commands' })),
+      h('div', { className: 'w-sec-lbl', textContent: 'Navigate' }),
+      h('div', { className: 'w-pills' }, ...navPills),
+      h('div', { className: 'w-sec-lbl', textContent: 'Tools & prompts' }),
+      h('div', { className: 'w-pills' }, ...toolPills, ...promptPills, ...(toggle ? [toggle] : [])),
+      ...(all ? [h('div', { className: 'w-sec-lbl', textContent: 'Easter eggs' })] : []),
+      extraWrap,
+    ));
   }
 
-  const LOGO = [' _    __   __ ____', '| |   \\ \\ / /|_  /', '| |__  \\ V /  / / ', '|____|  \\_/  /___|'];
   function whoami() {
-    LOGO.forEach((l) => out([l, 'o-art']));
-    out(['luke', 'o-key'], '@', ['lukevz.com', 'o-key']);
-    [['role', 'manager, product design at Instinct'], ['team', '5 designers, 75 engineers'], ['location', 'atlanta, ga'],
-      ['uptime', '10+ years in design'], ['shell', 'figma + code'], ['building', 'Puffin, an iOS fitness app']]
-      .forEach(([k, v]) => out([k.padEnd(10), 'o-key'], v));
+    const items = [
+      ['role', 'Manager, Product Design · Instinct'],
+      ['team', '5 designers · 65+ engineers'],
+      ['location', 'Atlanta, GA'],
+      ['uptime', '10+ years in design'],
+      ['stack', 'Figma + Next.js + AI'],
+      ['building', 'Puffin’ (iOS fitness app)'],
+    ];
+    const dl = h('dl', { className: 'w-kv' }, ...items.flatMap(([k, v]) => [
+      h('div', {}, h('dt', { textContent: k }), h('dd', { textContent: v })),
+    ]));
+    appendW(h('div', { className: 'w-card' },
+      h('div', { className: 'w-head' },
+        wIcon('user'),
+        h('span', { textContent: 'luke@lukevz.com' }),
+        h('span', { className: 'w-tag is-ok', textContent: 'online' }),
+      ),
+      dl,
+      h('div', { className: 'w-foot' },
+        pillBtn('Work →', '/work'),
+        pillBtn('Resume →', '/resume'),
+        pillBtn('Contact →', '/contact'),
+      ),
+    ));
+  }
+
+  function themeCmd(arg) {
+    const t = window.deckTheme;
+    if (!t) return statusBanner('warn', 'Theme controller unavailable.', 'alert');
+    const a = arg.trim().toLowerCase();
+    const valid = ['morning', 'afternoon', 'night', 'auto'];
+    if (a && !valid.includes(a)) {
+      return statusBanner('warn', `unknown theme: ${a} — try morning, afternoon, night, or auto`, 'alert');
+    }
+    if (a) {
+      const next = t.set(a);
+      statusBanner('ok', a === 'auto' ? `theme set to ${next} (auto)` : `switched to ${next}`, 'check');
+      botFace('happy', 1400);
+    }
+    const meta = h('div', { className: 'w-meta' });
+    const pills = valid.map((mode) => {
+      const b = h('button', { type: 'button', className: 'w-pill', textContent: mode });
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        t.set(mode);
+        sync();
+        botFace('happy', 1200);
+      });
+      return [mode, b];
+    });
+    const sync = () => {
+      const active = t.forced ? t.current : 'auto';
+      meta.textContent = `${t.current} · ${t.forced ? 'manual' : `auto · Atlanta ${t.atlantaTime()}`}`;
+      pills.forEach(([m, b]) => b.classList.toggle('is-active', m === active));
+    };
+    sync();
+    appendW(h('div', { className: 'w-card' },
+      h('div', { className: 'w-head' }, wIcon('sun'), h('span', { textContent: 'Theme & lighting' })),
+      meta,
+      h('div', { className: 'w-pills' }, ...pills.map(([, b]) => b)),
+    ));
   }
 
   async function reading() {
@@ -1207,80 +1597,139 @@
       const books = await fetch('/content/more/bookshelf.json').then((r) => r.json());
       const b = books.filter((x) => x.read && x.readSource === 'read').sort((x, y) => (x.read < y.read ? 1 : -1))[0];
       if (!b) throw new Error('no dates');
-      const when = new Date(b.read + 'T12:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      out(['last finished  ', 'o-key'], b.title);
-      out(['by             ', 'o-key'], b.author);
-      out(['in             ', 'o-key'], when);
+      const when = new Date(b.read + 'T12:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      appendW(h('div', { className: 'w-card' },
+        h('div', { className: 'w-head' },
+          wIcon('book'),
+          h('span', { textContent: b.title }),
+          h('span', { className: 'w-tag', textContent: when }),
+        ),
+        h('div', { className: 'w-meta', textContent: `by ${b.author}` }),
+        h('div', { className: 'w-foot' },
+          h('a', { className: 'w-pill', href: '#bookshelf', textContent: 'Browse bookshelf →' }),
+        ),
+      ));
     } catch {
-      out(['The shelf is out of reach right now.', 'o-dim']);
+      statusBanner('warn', 'The shelf is out of reach right now.', 'alert');
     }
   }
 
   async function bolt(pet) {
-    out(pet ? 'beep boop <3' : 'Bolt Jr, at your service.');
+    statusBanner(pet ? 'ok' : 'info', pet ? 'beep boop <3' : 'Bolt Jr, at your service.', 'spark');
     if (pet) return botFace('happy', 2400);
     for (const f of ['think', 'search', 'talk', 'happy', 'error']) { botFace(f); await wait(800); }
     botFace('idle');
   }
 
   async function coffee() {
-    const line = out('');
-    for (let i = 0; i <= 10; i++) {
-      line.textContent = `brewing [${'#'.repeat(i)}${'.'.repeat(10 - i)}] ${i * 10}%`;
-      await wait(i === 9 ? 900 : 180);
-      if (i === 9) break;   // it never quite gets there
+    const pct = h('span', { className: 'w-tag', textContent: '0%' });
+    const fill = h('div', { className: 'w-bar-fill' });
+    const meta = h('div', { className: 'w-meta', textContent: 'grinding beans...' });
+    const card = appendW(h('div', { className: 'w-card' },
+      h('div', { className: 'w-head' }, wIcon('coffee'), h('span', { textContent: 'Pour-over brewer' }), pct),
+      h('div', { className: 'w-bar-track' }, fill),
+      meta,
+    ));
+    for (let i = 1; i <= 9; i++) {
+      fill.style.width = `${i * 10}%`;
+      pct.textContent = `${i * 10}%`;
+      if (i === 4) meta.textContent = 'blooming...';
+      if (i === 7) meta.textContent = 'pouring...';
+      await wait(i === 9 ? 800 : 170);
     }
-    out('Out of beans. Ask me about Puffin instead.');
+    fill.classList.add('is-err');
+    pct.textContent = 'stalled';
+    meta.textContent = 'Out of beans. Ask me about Puffin’ instead.';
+    card.append(h('div', { className: 'w-foot' }, pillBtn('What is Puffin’? →', 'What is Puffin?')));
+    log.scrollTop = log.scrollHeight;
     botFace('error', 2400);
-  }
-
-  function lights(arg) {
-    const L = window.deckLight;
-    if (!L) return out(['No light to change here: this browser has no WebGL.', 'o-dim']);
-    if (arg === 'off') { L.set(false); return out('Lights off.'); }
-    if (arg === 'on' || !L.on) { L.set(true); if (arg === 'on') return out('Lights on.'); }
-    out('New light. Seed ', [L.reseed().toFixed(2), 'o-key'], '.');
   }
 
   async function sudo(arg) {
     out(['[sudo] password for visitor: ********', 'o-dim']);
-    await wait(700);
-    if (arg !== 'hire luke') return out('visitor is not in the sudoers file. This incident will be reported.');
-    out('Permission granted.');
+    await wait(650);
+    if (arg !== 'hire luke') return statusBanner('err', 'visitor is not in the sudoers file. This incident will be reported.', 'alert');
+    statusBanner('ok', 'Permission granted — opening contact', 'check');
     botFace('happy', 2400);
-    await wait(900);
+    await wait(800);
     open('#contact');
+  }
+
+  async function launchSection(key, label) {
+    const i = keys.indexOf(key);
+    if (i < 0) return;
+    if (wide.matches) {
+      goTo(i, false, true);
+      if (key === 'hero' && !still.matches) {
+        const statusEl = statusBanner('load', 'building hero layout...');
+        runHeroBuild(statusEl);
+        return;
+      }
+      if (key === 'hero') settleHeroBuild(true);
+      else if (!still.matches && secSkel && cards[i]) {
+        const statusEl = statusBanner('load', `loading ${label}...`);
+        pendingSkelStatus = statusEl;
+        skelCard = cards[i];
+        skelCard.classList.add('is-skel-loading');
+        secSkel.replaceChildren(...buildSkeletonBody(key));
+        secSkel.hidden = false;
+        skelTimer = setTimeout(() => {
+          clearSectionSkeleton(label);
+          botFace('happy', 1400);
+        }, 280);
+        return;
+      }
+      statusBanner('ok', `${label} launched`, 'check');
+      botFace('happy', 1400);
+    } else {
+      if (key === 'hero') settleHeroBuild(true);
+      statusBanner('info', `opening ${label}`, 'arrow');
+      await wait(300);
+      if (flat.matches && typeof closeChat === 'function') closeChat();
+      goTo(i, false, true);
+    }
   }
 
   // Returns true when the line was a command (handled here), false to send it to the chat.
   async function run(q) {
     if (/^(sudo\s+)?rm\s+-rf\b/i.test(q)) {
-      out('Nice try.');
+      statusBanner('err', 'Nice try.', 'alert');
       botFace('error', 6000);
+      return true;
+    }
+    const launchMatch = q.trim().match(/^\/?launch\s+([a-z-]+)$/i);
+    if (launchMatch) {
+      const target = '/' + launchMatch[1].toLowerCase().replace(/^how-i-operate$/, 'operate');
+      if (VIEWS[target]) { await launchSection(VIEWS[target][1], target.slice(1)); return true; }
+      if (OVERLAYS[target]) { statusBanner('info', `opening ${target.slice(1)}`, 'arrow'); await wait(300); open(OVERLAYS[target][1]); return true; }
+      statusBanner('warn', `unknown target: ${launchMatch[1]} — try /help`, 'alert');
       return true;
     }
     if (!q.startsWith('/')) return false;
     const [cmd, ...rest] = q.toLowerCase().split(/\s+/);
     const arg = rest.join(' ');
     if (PROMPTS[cmd]) return false;
-    if (GO[cmd]) { out('opening ', [cmd.slice(1), 'o-key'], ' →'); await wait(400); open(GO[cmd][1]); return true; }
+    const viewCmd = cmd === '/how-i-operate' ? '/operate' : cmd;
+    if (VIEWS[viewCmd]) { await launchSection(VIEWS[viewCmd][1], viewCmd.slice(1)); return true; }
+    if (OVERLAYS[cmd]) { statusBanner('info', `opening ${cmd.slice(1)}`, 'arrow'); await wait(300); open(OVERLAYS[cmd][1]); return true; }
     switch (cmd) {
       case '/help': help(arg === '--all' || arg === '-a'); break;
       case '/whoami': whoami(); break;
+      case '/theme': themeCmd(arg); break;
       case '/reading': await reading(); break;
-      case '/lights': lights(arg); break;
       case '/bolt': await bolt(arg === 'pet'); break;
       case '/coffee': await coffee(); break;
       case '/sudo': await sudo(arg); break;
-      case '/exit': out('There is no exit. Scroll ↓'); break;
+      case '/exit': statusBanner('warn', 'There is no exit. Scroll ↓', 'alert'); break;
       case '/clear':
         talk.length = 0;
+        clearChat();
         offlineMode = false;
         q$.placeholder = 'ask about my work, or /help';
         log.replaceChildren();
         botFace('idle');
         break;
-      default: out([cmd + ': command not found. Try /help', 'o-dim']);
+      default: statusBanner('warn', `${cmd}: command not found — try /help`, 'alert');
     }
     return true;
   }
@@ -1365,12 +1814,13 @@
     $('#q').value = '';
     log.querySelectorAll('.ai-caret').forEach((n) => n.remove());
     say('you', typed);
-    if (typed.startsWith('/') || /^(sudo\s+)?rm\s/i.test(typed)) {
+    if (typed.startsWith('/') || /^(sudo\s+)?rm\s|^launch\s/i.test(typed)) {
       const done = await run(typed).catch((err) => { console.error('[chat]', err); return true; });
       if (done) { send.disabled = false; log.scrollTop = log.scrollHeight; return; }
     }
     const q = PROMPTS[typed.toLowerCase()]?.[1] || typed;
-    talk.push({ role: 'user', content: q });
+    talk.push(typed !== q ? { role: 'user', content: q, display: typed } : { role: 'user', content: q });
+    saveChat();
     const line = say('me', '');
     // The wait is a small Bolt Jr of its own beside "Thinking", not the big one in the
     // header; rich() replaces the body's children, so the first words take it away.
@@ -1444,6 +1894,7 @@
         caret.classList.remove('is-streaming');
       }
       talk.push({ role: 'assistant', content: text });
+      saveChat();
       botFace('happy', 1800);
     } catch (err) {
       if (timer) { clearInterval(timer); timer = null; }
@@ -1452,8 +1903,10 @@
       if (text) {
         rich(body, text);
         talk.push({ role: 'assistant', content: text });
+        saveChat();
       } else {
         talk.pop();
+        saveChat();
         if (err.status === 429) {
           rich(body, 'Too many questions at once. Give it a minute and try again.');
         } else {
@@ -1496,18 +1949,22 @@
   /* ---- Start ---- */
 
   // The lit rim of every piece of glass (deck.css, "Glass").
-  $$('.card, .glass').forEach((el) => el.append(h('span', { className: 'rim' }, h('i'))));
-  if (!/Mac|iPhone|iPad/.test(navigator.platform)) $('#ask kbd').textContent = 'Ctrl K';
-  // A deep link opens on its card; it isn't dealt to from the top.
+  $$('.glass').forEach((el) => el.append(h('span', { className: 'rim' }, h('i'))));
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
+    $$('#ask kbd').forEach((k) => { k.textContent = 'Ctrl K'; });
+    $$('#cli-expand kbd').forEach((k) => { k.textContent = 'Ctrl \\'; });
+  }
+  // A deep link opens directly on its section.
   paint();
   route(true);
-  ready = true;
+  startCli();
   cards.forEach((c) => spy.observe(c));
+  syncLightPos();
   // The fonts reflow the sections above a deep link; land on it again, unless
   // the reader has already moved.
   const landed = scrollY;
   const at = cards[idx];
-  if (flat.matches && idx) document.fonts.ready.then(() => {
+  if (idx && !wide.matches) document.fonts.ready.then(() => {
     if (Math.abs(scrollY - landed) < 120) at.scrollIntoView({ behavior: 'instant' });
   });
   getWork().catch(() => {});
