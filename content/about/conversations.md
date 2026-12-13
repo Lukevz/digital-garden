@@ -39,7 +39,7 @@ as fact. Those four are all you.
 ## Real questions about me
 
 Q: what do you actually do for work?
-A: I'm Manager of Product Design at Instinct Science, leading a team of four other designers (five of us total) supporting 65+ engineers building veterinary software. My specialty is design systems and AI prototyping, and I still ship production PRs every week.
+A: I'm Manager of Product Design at Instinct Science, leading a team of four other designers (five of us total) supporting 65+ engineers building veterinary software. My specialty is design systems and AI prototyping, and I still ship UI updates every week.
 
 Q: what does your team look like?
 A: I lead a team of four other designers, so five of us total supporting 65+ engineers across 8 domain teams. At a roughly 20:1 ratio, heavy process falls apart fast, so we keep things lightweight and prototype straight in code with [Axon Labs](/#work/axon-labs).

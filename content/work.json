@@ -192,7 +192,7 @@
       ],
       [
         "LEVERAGE",
-        "3 designers + 1 contractor supporting 65+ engineers · 5–10 PRs/week"
+        "3 designers + 1 contractor supporting 65+ engineers · 5–10 UI PRs/week"
       ],
       [
         "AI TOOLING",
@@ -216,7 +216,7 @@
       },
       {
         "title": "Ship AI tooling and stay in the codebase",
-        "body": "Built Ask Axon and Claude Skills so engineers and coding agents pull compliant Axon components and tokens—while personally shipping 5–10 production PRs a week alongside managing the team."
+        "body": "Built Ask Axon and Claude Skills so engineers and coding agents pull compliant Axon components and tokens—while personally shipping design-system and UI updates alongside managing the team."
       }
     ],
     "metric": "0% → 57%",

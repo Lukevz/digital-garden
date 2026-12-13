@@ -5,7 +5,6 @@
 
 import { writeFileSync, readFileSync, existsSync, readdirSync, statSync } from 'fs';
 import { join, dirname } from 'path';
-import { homedir } from 'os';
 import { fileURLToPath } from 'url';
 import { createServer } from 'http';
 import { readFile } from 'fs/promises';
@@ -131,39 +130,6 @@ async function handleAPIProxy(req, res) {
   if (req.method === 'OPTIONS') {
     res.writeHead(200, corsHeaders);
     res.end();
-    return true;
-  }
-
-  // Local-only font testing harness routes (never shipped in static deploys)
-  const isRead = req.method === 'GET' || req.method === 'HEAD';
-  if (path === '/__font-harness' && isRead) {
-    const html = await readFile(join(__dirname, 'font-harness.html'));
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    res.end(req.method === 'GET' ? html : undefined);
-    return true;
-  }
-
-  if (path.startsWith('/__local-font/') && isRead) {
-    const name = decodeURIComponent(path.slice('/__local-font/'.length));
-    const allowed = /^(TAYWingman\.otf|Satoshi-(?:Light|Regular|Medium|Bold|Black)(?:Italic)?\.otf|iAWriter(?:Mono|Duo|Quattro)(?:V(?:-Italic)?|S-(?:Regular|Italic|Bold|BoldItalic))\.ttf)$/;
-    if (!allowed.test(name)) {
-      res.writeHead(404);
-      res.end();
-      return true;
-    }
-    const fontPath = join(homedir(), 'Library', 'Fonts', name);
-    try {
-      const buf = await readFile(fontPath);
-      res.writeHead(200, {
-        ...corsHeaders,
-        'Content-Type': extname(name) === '.otf' ? 'font/otf' : 'font/ttf',
-        'Cache-Control': 'no-cache'
-      });
-      res.end(req.method === 'GET' ? buf : undefined);
-    } catch {
-      res.writeHead(404);
-      res.end();
-    }
     return true;
   }
 
@@ -443,6 +409,5 @@ server.listen(PORT, HOST, () => {
   console.log(`\n\x1b[1m  Digital Garden\x1b[0m`);
   console.log(`\x1b[90m  ─────────────────────────\x1b[0m`);
   console.log(`  \x1b[36m➜\x1b[0m  ${DEV_ORIGIN}`);
-  console.log(`  \x1b[90m➜  ${DEV_ORIGIN}/__font-harness (local font lab)\x1b[0m`);
   console.log(`\x1b[90m  ─────────────────────────\x1b[0m\n`);
 });

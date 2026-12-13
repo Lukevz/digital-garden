@@ -5,8 +5,8 @@
  *   #work … #contact       a section (the hero is the bare URL)
  *   #work/<slug>           a case study, from content/work.json
  *   #writing               the posts
+ *   #bookshelf             the bookshelf
  *   #chat                  the hero, with the cursor in the question box; Cmd+K goes there
- * Hashes belonging to the paper site go to /paper.html (toPaper, in index.html).
  */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
@@ -59,12 +59,29 @@
     return s;
   };
   const setBanner = (el, kind, text, icon) => {
-    el.className = `w-banner is-${kind}`;
-    const lead = kind === 'load' ? h('span', { className: 'w-dot', ariaHidden: 'true' }) : wIcon(icon || (kind === 'ok' ? 'check' : kind === 'info' ? 'arrow' : 'alert'));
-    el.replaceChildren(lead, h('span', { textContent: text }));
+    const isReact = !!el.dataset.react;
+    const base = isReact ? 'w-react' : 'w-banner';
+    const iconOnly = isReact && !text;
+    el.className = `${base} is-${kind}${iconOnly ? ' is-icon' : ''}`;
+    const lead = kind === 'load'
+      ? (isReact ? h('span', { className: 'w-dots', ariaHidden: 'true' }, h('i'), h('i'), h('i')) : h('span', { className: 'w-dot', ariaHidden: 'true' }))
+      : wIcon(icon || (kind === 'ok' ? 'check' : kind === 'info' ? 'arrow' : 'alert'));
+    el.replaceChildren(...(text ? [lead, h('span', { textContent: text })] : [lead]));
     return el;
   };
   const makeBanner = (kind, text, icon) => setBanner(document.createElement('div'), kind, text, icon);
+  const attachReact = (targetEl, kind, text, icon) => {
+    if (!targetEl) return null;
+    targetEl.classList.add('has-react');
+    let badge = targetEl.querySelector('.w-react');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.dataset.react = '1';
+      targetEl.append(badge);
+    }
+    return setBanner(badge, kind, text, icon);
+  };
+  let lastUserEl = null;
 
   /* ---- Sections & scroll sync ---- */
 
@@ -113,31 +130,31 @@
   function buildSkeletonBody(key) {
     const top = h('div', { className: 'sk-eyebrow' }, h('span', { className: 'sk-dot' }), skBar('', 'sk-bar--eyebrow'));
     if (key === 'work') {
-      const cardSk = () => h('div', { className: 'sk-card sk-work-card' }, skBar('36%'), skBar('42%', 'sk-bar--title'), skBar('68%'), skBar('16rem', 'sk-pill'));
-      return [top, h('div', { className: 'sk-stack' }, cardSk(), cardSk(), cardSk())];
+      const row = () => h('div', { className: 'sk-row' }, skBar('28%'), skBar('42%', 'sk-bar--title'), skBar('74%'));
+      return [top, skBar('24rem', 'sk-bar--title'), h('div', { className: 'sk-stack' }, row(), row(), row())];
     }
     if (key === 'about') {
       return [top, h('div', { className: 'sk-about' },
         h('div', { className: 'sk-square' }),
-        h('div', { className: 'sk-stack' }, skBar('', 'sk-bar--title'), skBar('92%'), skBar('86%'), skBar('64%'), skBar('14rem', 'sk-pill')),
+        h('div', { className: 'sk-stack' }, skBar('', 'sk-bar--title'), skBar('92%'), skBar('86%'), skBar('64%'), skBar('18rem')),
       )];
     }
     if (key === 'capabilities') {
-      return [top, skBar('', 'sk-bar--title'), h('div', { className: 'sk-pills' }, ...[9, 13, 11, 10, 14, 8].map((n) => h('div', { className: 'sk-pill', style: `width:${n}rem` }))),
+      return [top, skBar('', 'sk-bar--title'), skBar('68%'),
         h('div', { className: 'sk-stack' }, skBar('96%'), skBar('88%'), skBar('92%'))];
     }
     if (key === 'how-i-operate') {
-      const item = () => h('div', { className: 'sk-card' }, skBar('52%'), skBar('94%'), skBar('78%'));
+      const item = () => h('div', { className: 'sk-row' }, skBar('48%'), skBar('94%'), skBar('78%'));
       return [top, skBar('', 'sk-bar--title'), h('div', { className: 'sk-grid-2' }, item(), item(), item(), item())];
     }
     if (key === 'experience') {
-      const role = () => h('div', { className: 'sk-card' }, skBar('40%'), skBar('72%'), skBar('88%'));
+      const role = () => h('div', { className: 'sk-row' }, skBar('40%'), skBar('72%'), skBar('88%'));
       return [top, skBar('', 'sk-bar--title'), h('div', { className: 'sk-exp' },
         h('div', { className: 'sk-stack' }, role(), role()),
-        h('div', { className: 'sk-card', style: 'min-height:36rem;justify-content:space-between' }, h('div', { className: 'sk-stack' }, skBar('95%'), skBar('90%'), skBar('84%')), skBar('45%')),
+        h('div', { className: 'sk-stack' }, skBar('95%'), skBar('90%'), skBar('84%'), skBar('45%')),
       )];
     }
-    return [top, skBar('', 'sk-bar--display'), h('div', { className: 'sk-stack' }, skBar('54%'), skBar('42%'), h('div', { className: 'sk-pill', style: 'width:18rem' }))];
+    return [top, skBar('', 'sk-bar--display'), h('div', { className: 'sk-stack' }, skBar('54%'), skBar('42%'))];
   }
 
   function clearSectionSkeleton(labelDone) {
@@ -149,7 +166,7 @@
     }
     if (secSkel) secSkel.hidden = true;
     if (pendingSkelStatus) {
-      setBanner(pendingSkelStatus, 'ok', `${labelDone || 'section'} launched`, 'check');
+      setBanner(pendingSkelStatus, 'ok', '', 'check');
       pendingSkelStatus = null;
     }
   }
@@ -175,7 +192,7 @@
   const spy = new IntersectionObserver((seen) => {
     if (wide.matches || over || document.documentElement.classList.contains('chat-open') || document.documentElement.classList.contains('menu-open')) return;
     const hit = seen.find((s) => s.isIntersecting);
-    if (!hit || /^#(work\/|writing|resume)/.test(location.hash)) return;
+    if (!hit || /^#(work\/|writing|bookshelf|resume)/.test(location.hash)) return;
     const next = cards.indexOf(hit.target);
     if (next === 0 && location.hash === '#chat') return;
     idx = next;
@@ -700,6 +717,62 @@
     .catch(() => load('/content/hey-world.json'))
     .catch((e) => { posts = null; throw e; }));
 
+  let books;
+  const getBooks = () => (books ||= load('/content/more/bookshelf.json')
+    .catch((e) => { books = null; throw e; }));
+
+  function groupBooksByYear(list) {
+    const dated = list.filter((b) => b.read).sort((a, b) => b.read.localeCompare(a.read));
+    const undated = list.filter((b) => !b.read);
+    const groups = [];
+    for (const b of dated) {
+      const year = b.read.slice(0, 4);
+      const last = groups[groups.length - 1];
+      if (last && last.year === year) last.books.push(b);
+      else groups.push({ year, books: [b] });
+    }
+    if (undated.length) {
+      const oldest = groups.length ? groups[groups.length - 1].year : '';
+      groups.push({ year: oldest ? `Before ${oldest}` : 'Earlier', books: undated });
+    }
+    return groups;
+  }
+
+  function showBookshelf(list) {
+    if (!list) {
+      $('#books').replaceChildren(h('a', { className: 'ul', href: 'https://www.goodreads.com/user/show/166896422-luke-van-zyl', target: '_blank', rel: 'noopener', textContent: 'See them on Goodreads ↗' }));
+      return;
+    }
+    $('#bookshelf-sub').textContent = `${list.length} books read, grouped by year.`;
+    $('#books').replaceChildren(...groupBooksByYear(list).map((g) =>
+      h('section', { className: 'shelf-group' },
+        h('header', { className: 'shelf-year' },
+          h('h3', { textContent: g.year }),
+          h('span', { textContent: `${g.books.length} ${g.books.length === 1 ? 'BOOK' : 'BOOKS'}` })),
+        ...g.books.map((b) => {
+          const tag = b.url ? 'a' : 'div';
+          const attrs = b.url
+            ? { className: 'book-row', href: b.url, target: '_blank', rel: 'noopener' }
+            : { className: 'book-row' };
+          const metaParts = [b.author, b.series].filter(Boolean).join(' · ');
+          const img = h('img', {
+            className: 'book-cover',
+            src: b.cover,
+            alt: b.title,
+            loading: 'lazy',
+            style: `aspect-ratio:${b.ratio || 0.66}`,
+          });
+          const body = h('div', {},
+            h('p', { className: 'book-meta', textContent: metaParts }),
+            h('h4', { textContent: b.title }),
+            ...(b.desc ? [p(b.desc)] : []));
+          return b.url
+            ? h(tag, attrs, img, body, h('span', { className: 'go', textContent: 'GOODREADS ↗' }))
+            : h(tag, attrs, img, body);
+        }))));
+    $('#bookshelf-scroll').scrollTop = 0;
+  }
+
   function paintPostList(list) {
     $('#posts').replaceChildren(...list.map((x) => {
       const hasBody = !!(x.slug && x.html);
@@ -766,9 +839,8 @@
   async function route(first) {
     if (typeof closeMenu === 'function') closeMenu();
     const hash = location.hash;
-    if (window.toPaper(hash)) return;
     const [key, slug] = hash.slice(1).split('/');
-    const overlay = (key === 'work' && slug) || key === 'writing' || key === 'resume';
+    const overlay = (key === 'work' && slug) || key === 'writing' || key === 'bookshelf' || key === 'resume';
     if (!overlay) {
       pushed = false;
       subNav = false;
@@ -797,6 +869,11 @@
       const frame = $('#resume-frame');
       if (frame && !frame.getAttribute('src')) frame.src = frame.dataset.src;
       show($('#resume'));
+    } else if (key === 'bookshelf') {
+      const list = await getBooks().catch(() => null);
+      if (location.hash !== hash) return;
+      showBookshelf(list);
+      show($('#bookshelf'));
     } else {
       const list = await getPosts().catch(() => null);
       if (location.hash !== hash) return;
@@ -806,7 +883,9 @@
           showWritingArticle(post);
           show($('#writing'));
         } else {
-          location.replace('/paper.html' + hash);
+          history.replaceState(null, '', '#writing');
+          showWritingList(list);
+          show($('#writing'));
         }
         return;
       }
@@ -915,7 +994,7 @@
       heroCard.classList.add('is-spec-done');
     }
     if (pendingHeroStatus) {
-      setBanner(pendingHeroStatus, 'ok', 'hero launched', 'check');
+      setBanner(pendingHeroStatus, 'ok', '', 'check');
       pendingHeroStatus = null;
       appendStarters();
     }
@@ -940,6 +1019,13 @@
         } else if (src.nodeType === 1) {
           if (src.classList?.contains('link-fav')) {
             parent.append(src.cloneNode(true));
+            continue;
+          }
+          if (src.tagName.toLowerCase() === 'svg') {
+            const copy = src.cloneNode(true);
+            copy.classList.add('st-tok');
+            parent.append(copy);
+            tokens.push([copy, hostLink]);
             continue;
           }
           const copy = src.cloneNode(false);
@@ -1004,7 +1090,7 @@
       restoreHeroText();
       heroCard?.classList.add('is-spec-fade');
       if (pendingHeroStatus) {
-        setBanner(pendingHeroStatus, 'ok', 'hero launched', 'check');
+        setBanner(pendingHeroStatus, 'ok', '', 'check');
         pendingHeroStatus = null;
         appendStarters();
       }
@@ -1073,11 +1159,9 @@
     cliTimers.push(setTimeout(() => {
       autoTyped = false;
       inp.value = '';
-      const statusEl = makeBanner('load', 'building hero layout...');
-      log.append(
-        h('p', { className: 'you', textContent: '> launch hero' }),
-        statusEl,
-      );
+      const cmdEl = h('p', { className: 'you', textContent: 'launch hero' });
+      log.append(cmdEl);
+      const statusEl = attachReact(cmdEl, 'load', '');
       log.scrollTop = log.scrollHeight;
       cliState = 'building';
       runHeroBuild(statusEl, () => { cliState = 'ready'; });
@@ -1460,6 +1544,7 @@
   };
   const OVERLAYS = {
     '/writing': ['essays & notes', '#writing'],
+    '/bookshelf': ['books read & favorites', '#bookshelf'],
     '/resume': ['the 2026 CV', '#resume'],
   };
 
@@ -1499,6 +1584,7 @@
     return el;
   };
   const statusBanner = (kind, text, icon) => appendW(makeBanner(kind, text, icon));
+  const react = (kind, text, icon) => (lastUserEl ? attachReact(lastUserEl, kind, text, icon) : statusBanner(kind, text, icon));
   const pillBtn = (label, runCmd, extra = '') => {
     const b = h('button', { type: 'button', className: `w-pill ${extra}`.trim(), textContent: label });
     if (runCmd) b.dataset.run = runCmd;
@@ -1561,12 +1647,13 @@
     const a = arg.trim().toLowerCase();
     const valid = ['morning', 'afternoon', 'night', 'auto'];
     if (a && !valid.includes(a)) {
-      return statusBanner('warn', `unknown theme: ${a} — try morning, afternoon, night, or auto`, 'alert');
+      return react('warn', `unknown: ${a}`, 'alert');
     }
     if (a) {
       const next = t.set(a);
-      statusBanner('ok', a === 'auto' ? `theme set to ${next} (auto)` : `switched to ${next}`, 'check');
+      react('ok', a === 'auto' ? `${next} (auto)` : next, 'check');
       botFace('happy', 1400);
+      return;
     }
     const meta = h('div', { className: 'w-meta' });
     const pills = valid.map((mode) => {
@@ -1615,7 +1702,7 @@
   }
 
   async function bolt(pet) {
-    statusBanner(pet ? 'ok' : 'info', pet ? 'beep boop <3' : 'Bolt Jr, at your service.', 'spark');
+    react(pet ? 'ok' : 'info', pet ? 'beep boop <3' : 'at your service', 'spark');
     if (pet) return botFace('happy', 2400);
     for (const f of ['think', 'search', 'talk', 'happy', 'error']) { botFace(f); await wait(800); }
     botFace('idle');
@@ -1646,10 +1733,10 @@
   }
 
   async function sudo(arg) {
-    out(['[sudo] password for visitor: ********', 'o-dim']);
+    react('load', '');
     await wait(650);
-    if (arg !== 'hire luke') return statusBanner('err', 'visitor is not in the sudoers file. This incident will be reported.', 'alert');
-    statusBanner('ok', 'Permission granted — opening contact', 'check');
+    if (arg !== 'hire luke') return react('err', 'not in sudoers', 'alert');
+    react('ok', '', 'check');
     botFace('happy', 2400);
     await wait(800);
     open('#contact');
@@ -1661,13 +1748,13 @@
     if (wide.matches) {
       goTo(i, false, true);
       if (key === 'hero' && !still.matches) {
-        const statusEl = statusBanner('load', 'building hero layout...');
+        const statusEl = react('load', '');
         runHeroBuild(statusEl);
         return;
       }
       if (key === 'hero') settleHeroBuild(true);
       else if (!still.matches && secSkel && cards[i]) {
-        const statusEl = statusBanner('load', `loading ${label}...`);
+        const statusEl = react('load', '');
         pendingSkelStatus = statusEl;
         skelCard = cards[i];
         skelCard.classList.add('is-skel-loading');
@@ -1679,11 +1766,11 @@
         }, 280);
         return;
       }
-      statusBanner('ok', `${label} launched`, 'check');
+      react('ok', '', 'check');
       botFace('happy', 1400);
     } else {
       if (key === 'hero') settleHeroBuild(true);
-      statusBanner('info', `opening ${label}`, 'arrow');
+      react('info', '', 'arrow');
       await wait(300);
       if (flat.matches && typeof closeChat === 'function') closeChat();
       goTo(i, false, true);
@@ -1693,7 +1780,7 @@
   // Returns true when the line was a command (handled here), false to send it to the chat.
   async function run(q) {
     if (/^(sudo\s+)?rm\s+-rf\b/i.test(q)) {
-      statusBanner('err', 'Nice try.', 'alert');
+      react('err', 'nice try', 'alert');
       botFace('error', 6000);
       return true;
     }
@@ -1701,8 +1788,8 @@
     if (launchMatch) {
       const target = '/' + launchMatch[1].toLowerCase().replace(/^how-i-operate$/, 'operate');
       if (VIEWS[target]) { await launchSection(VIEWS[target][1], target.slice(1)); return true; }
-      if (OVERLAYS[target]) { statusBanner('info', `opening ${target.slice(1)}`, 'arrow'); await wait(300); open(OVERLAYS[target][1]); return true; }
-      statusBanner('warn', `unknown target: ${launchMatch[1]} — try /help`, 'alert');
+      if (OVERLAYS[target]) { react('info', '', 'arrow'); await wait(300); open(OVERLAYS[target][1]); return true; }
+      react('warn', `unknown: ${launchMatch[1]}`, 'alert');
       return true;
     }
     if (!q.startsWith('/')) return false;
@@ -1711,7 +1798,7 @@
     if (PROMPTS[cmd]) return false;
     const viewCmd = cmd === '/how-i-operate' ? '/operate' : cmd;
     if (VIEWS[viewCmd]) { await launchSection(VIEWS[viewCmd][1], viewCmd.slice(1)); return true; }
-    if (OVERLAYS[cmd]) { statusBanner('info', `opening ${cmd.slice(1)}`, 'arrow'); await wait(300); open(OVERLAYS[cmd][1]); return true; }
+    if (OVERLAYS[cmd]) { react('info', '', 'arrow'); await wait(300); open(OVERLAYS[cmd][1]); return true; }
     switch (cmd) {
       case '/help': help(arg === '--all' || arg === '-a'); break;
       case '/whoami': whoami(); break;
@@ -1720,7 +1807,7 @@
       case '/bolt': await bolt(arg === 'pet'); break;
       case '/coffee': await coffee(); break;
       case '/sudo': await sudo(arg); break;
-      case '/exit': statusBanner('warn', 'There is no exit. Scroll ↓', 'alert'); break;
+      case '/exit': react('warn', 'no exit — scroll ↓', 'alert'); break;
       case '/clear':
         talk.length = 0;
         clearChat();
@@ -1729,7 +1816,7 @@
         log.replaceChildren();
         botFace('idle');
         break;
-      default: statusBanner('warn', `${cmd}: command not found — try /help`, 'alert');
+      default: react('warn', 'unknown — try /help', 'alert');
     }
     return true;
   }
@@ -1768,6 +1855,20 @@
     closeSlash();
     if (go) $('#ask').requestSubmit();
   }
+  const slashBtn = $('#slash-btn');
+  slashBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); });
+  slashBtn?.addEventListener('click', () => {
+    if (!slash.hidden) {
+      if (q$.value === '/') q$.value = '';
+      closeSlash();
+      q$.focus();
+      return;
+    }
+    if (!q$.value.startsWith('/')) q$.value = '/';
+    pick = 0;
+    paintSlash();
+    q$.focus();
+  });
   q$.addEventListener('focus', () => { if (flat.matches) rootEl.classList.add('chat-focused'); });
   q$.addEventListener('input', () => { pick = 0; paintSlash(); });
   q$.addEventListener('focus', prepass, { once: true });
@@ -1807,13 +1908,13 @@
   $('#ask').addEventListener('submit', async (e) => {
     e.preventDefault();
     const typed = $('#q').value.trim();
-    const send = $('#ask button');
+    const send = $('#ask button[type="submit"]');
     closeSlash();
     if (!typed || send.disabled) return;
     send.disabled = true;
     $('#q').value = '';
     log.querySelectorAll('.ai-caret').forEach((n) => n.remove());
-    say('you', typed);
+    lastUserEl = say('you', typed);
     if (typed.startsWith('/') || /^(sudo\s+)?rm\s|^launch\s/i.test(typed)) {
       const done = await run(typed).catch((err) => { console.error('[chat]', err); return true; });
       if (done) { send.disabled = false; log.scrollTop = log.scrollHeight; return; }
@@ -1919,31 +2020,6 @@
     }
     send.disabled = false;
     log.scrollTop = log.scrollHeight;
-  });
-
-  /* ---- The work panels (deck.css, "Expanding panels") ----
-     On the desk one case is open and the rest are folded; a mouse over a panel, or focus,
-     opens it. A tap on a folded panel opens it instead of following the link (there's no
-     hover to do it first), so the second tap reads the case. Narrower, they're all open. */
-  const openCase = (c) => {
-    if (!c || c.hasAttribute('data-open')) return;
-    $$('.case').forEach((x) => x.toggleAttribute('data-open', x === c));
-  };
-  const cases = $('.cases');
-  cases.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') openCase(e.target.closest('.case')); });
-  cases.addEventListener('focusin', (e) => openCase(e.target.closest('.case')));
-  // Decided at pointerdown: the tap's own focus opens the panel before the click lands.
-  let tapped = null;
-  cases.addEventListener('pointerdown', (e) => {
-    const c = e.target.closest('.case');
-    tapped = e.pointerType !== 'mouse' && wide.matches && !flat.matches && c && !c.hasAttribute('data-open') ? c : null;
-  });
-  cases.addEventListener('click', (e) => {
-    const c = e.target.closest('.case');
-    if (!c || c !== tapped) return;
-    tapped = null;
-    e.preventDefault();
-    openCase(c);
   });
 
   /* ---- Start ---- */

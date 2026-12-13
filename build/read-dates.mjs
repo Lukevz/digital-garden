@@ -52,6 +52,11 @@ const readShelf = parse(await (await fetch(
   `https://www.goodreads.com/review/list_rss/${USER}?shelf=read&per_page=200`,
   { headers: { 'User-Agent': 'Mozilla/5.0' } })).text());
 
+if (!readShelf.length) {
+  console.error('Goodreads RSS returned 0 items (feed unavailable or requires key); leaving bookshelf.json unchanged.');
+  process.exit(1);
+}
+
 const perDay = {};
 items.forEach(i => { perDay[i.added] = (perDay[i.added] || 0) + 1; });
 

@@ -15,9 +15,6 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://lukevz.com/images/og.png">
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
-  <!-- The paper site's sections live at /paper.html now. Old links into them
-       (/#photos, /#writing/<slug>, which the chat also hands out) are sent on
-       before anything paints; js/deck.js reuses this for in-page links. -->
   <script>
     document.documentElement.classList.add('js');
     window.deckTheme = (function () {
@@ -73,15 +70,9 @@
         forHour: forHour,
       };
     })();
-    window.toPaper = function (hash) {
-      var old = /^#(photos|career|resources|bookshelf|gear|appstack|places)(\/.*)?$/.test(hash);
-      if (old) location.replace('/paper.html' + hash);
-      return old;
-    };
-    toPaper(location.hash);
   </script>
-  <link rel="preload" href="/fonts/deck/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/deck/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/deck/AlloVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/deck/PaperMono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/deck.css">
   <script src="/js/deck.js" defer></script>
   <script src="/js/light.js" defer></script>
@@ -144,14 +135,14 @@
               </svg>
             </div>
             <div class="intro">
-              <p class="kicker">ATLANTA, GA</p>
+              <p class="kicker kicker--loc"><svg class="kicker-pin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>ATLANTA, GA</span></p>
               <h1>I build design systems and AI workflows that let small teams ship like big&nbsp;ones.</h1>
-              <p class="lede">Manager of Product Design at Instinct (former PwC) with 10+ years scaling design ops, enterprise systems, and code-based prototyping while still shipping production PRs. Currently <span class="nowrap">building&nbsp;<a class="has-fav" href="https://www.startpuffin.com/" target="_blank" rel="noopener"><img class="link-fav" src="/images/puffin-favicon.png" width="64" height="64" alt=""><span>Puffin</span></a></span> <span class="nowrap">and&nbsp;<a class="has-fav" href="https://studiolo.digital" target="_blank" rel="noopener"><svg class="link-fav link-fav--svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span>Studiolo</span></a>.</span></p>
+              <p class="lede">Manager of Product Design at Instinct, formerly PwC, with 10+ years scaling design ops, enterprise systems, and code-based prototyping while still shipping UI. Currently <span class="nowrap">building&nbsp;<a class="has-fav" href="https://www.startpuffin.com/" target="_blank" rel="noopener"><img class="link-fav" src="/images/puffin-favicon.png" width="64" height="64" alt=""><span>Puffin</span></a></span> <span class="nowrap">and&nbsp;<a class="has-fav" href="https://studiolo.digital" target="_blank" rel="noopener"><svg class="link-fav link-fav--svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span>Studiolo</span></a>.</span></p>
             </div>
           </div>
           <div class="ask-slot">
             <div class="ask glass is-compact" id="ask-luke">
-              <div class="bar"><button type="button" class="cli-collapse" id="cli-collapse" aria-label="Collapse sidebar" title="Collapse sidebar (⌘\)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.25 2.5v11"/><path d="M11 6.25L9.25 8 11 9.75"/></svg></button><span id="ask-title">~ — zsh</span><div class="badge" tabindex="0">EXPERIMENTAL<span class="tip" role="tooltip">Experimental AI — answers may be wrong. Completely for fun and exploration.</span></div><button type="button" class="ask-toggle" id="ask-toggle" aria-expanded="false">EXPAND</button></div>
+              <div class="bar"><button type="button" class="cli-collapse" id="cli-collapse" aria-label="Collapse sidebar" title="Collapse sidebar (⌘\)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.25 2.5v11"/><path d="M11 6.25L9.25 8 11 9.75"/></svg></button><span id="ask-title">~ — zsh</span><div class="badge" tabindex="0">EXPERIMENTAL<span class="tip" role="tooltip">This is an experimental, locally run AI chat built from my own notes. Answers might occasionally be wrong, so it’s mostly here for fun and&nbsp;exploration.</span></div><button type="button" class="ask-toggle" id="ask-toggle" aria-expanded="false">EXPAND</button></div>
               <button type="button" class="cli-rail" id="cli-expand" aria-label="Expand sidebar" title="Expand sidebar (⌘\)" hidden><span class="cli-rail-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.25 2.5v11"/><path d="M9.5 6.25L11.25 8 9.5 9.75"/></svg></span><span class="cli-rail-lbl">$ LVZ CLI</span><kbd>⌘\</kbd></button>
               <div class="cli-boot" id="cli-boot" aria-hidden="true">
                 <p class="cli-cmd"><span class="cli-ps">~ %</span><span class="cli-typed" id="cli-typed"></span><i class="ai-caret" id="cli-caret"></i></p>
@@ -165,7 +156,7 @@
                 <p class="try"><button type="button" data-ask>What is Puffin?</button></p>
                 <p class="o-line"><span class="o-dim">Or type /help for commands.</span></p>
               </div>
-              <form id="ask"><ul class="slash" id="slash" role="listbox" aria-label="Commands" hidden></ul><label for="q">&gt;</label><input id="q" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="slash" aria-expanded="false" maxlength="1000" placeholder="ask about my work, or /help" aria-label="Your question"><kbd>⌘K</kbd><button>SEND</button></form>
+              <form id="ask"><ul class="slash" id="slash" role="listbox" aria-label="Commands" hidden></ul><button type="button" class="slash-btn" id="slash-btn" aria-label="Slash commands" title="Commands (/)">/</button><input id="q" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="slash" aria-expanded="false" maxlength="1000" placeholder="ask about my work, or /help" aria-label="Your question"><kbd>⌘K</kbd><button type="submit" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button></form>
             </div>
           </div>
         </div></div>
@@ -175,47 +166,31 @@
       <div class="card-in">
         <div class="card-scroll"><div class="stage">
           <nav class="eyebrow crumbs" aria-label="Breadcrumb"><a href="#" data-go="0">HOME</a><span class="crumb-sep" aria-hidden="true">/</span><span aria-current="page">SELECTED WORK</span></nav>
-          <h2 class="sr">Selected work</h2>
+          <h2 class="section-title">Selected work.</h2>
           <div class="cases">
 
-            <a class="case glass" href="#work/axon-labs" data-open>
-              <span class="case-fold" aria-hidden="true"><span class="case-n">01</span><span class="case-tab">AXON LABS</span></span>
-              <span class="case-full">
-                <span class="case-top"><span class="case-n">01</span><span class="meta">INSTINCT SCIENCE · 2025–PRESENT · MANAGER, PRODUCT DESIGN</span></span>
-                <span class="case-metric"><b class="gr">Axon Labs</b><small>code-based prototyping · weeks&nbsp;→&nbsp;hours</small></span>
-                <strong>How four designers kept up with 75&nbsp;engineers</strong>
-                <span class="more">READ CASE STUDY →</span>
-              </span>
+            <a class="case" href="#work/axon-labs">
+              <span class="meta">INSTINCT SCIENCE · 2025–PRESENT</span>
+              <span class="case-head"><span class="case-title">Axon Labs</span><span class="more">Read case study →</span></span>
+              <span class="case-desc">Code-based prototyping on live design tokens that helped four designers keep up with 75&nbsp;engineers.</span>
             </a>
 
-            <a class="case glass" href="#work/pwc-design-system">
-              <span class="case-fold" aria-hidden="true"><span class="case-n">02</span><span class="case-tab">APPKIT · PWC</span></span>
-              <span class="case-full">
-                <span class="case-top"><span class="case-n">02</span><span class="meta">PWC · 2021–2025 · DESIGN SYSTEM MANAGER</span></span>
-                <span class="case-metric"><b class="gr">AppKit</b><small>global design system · 300+ teams · 120+ designers</small></span>
-                <strong>Designing a system that scaled beyond its tools</strong>
-                <span class="more">READ CASE STUDY →</span>
-              </span>
+            <a class="case" href="#work/pwc-design-system">
+              <span class="meta">PWC · 2021–2025</span>
+              <span class="case-head"><span class="case-title">AppKit</span><span class="more">Read case study →</span></span>
+              <span class="case-desc">A global design system and Figma migration scaling across 300+ product teams and 120+&nbsp;designers.</span>
             </a>
 
-            <div class="case case--soon glass" tabindex="0" aria-disabled="true">
-              <span class="case-fold" aria-hidden="true"><span class="case-n">03</span><span class="case-tab">AXON SYSTEM</span></span>
-              <span class="case-full">
-                <span class="case-top"><span class="case-n">03</span><span class="meta">INSTINCT SCIENCE · 2025–PRESENT · MANAGER, PRODUCT DESIGN</span></span>
-                <span class="case-metric"><b class="gr">Axon</b><small>design system &amp; ops · coming soon</small></span>
-                <strong>Scaling design leverage across a 1M+ LOC codebase</strong>
-                <span class="more">CASE STUDY COMING SOON</span>
-              </span>
+            <div class="case case--soon">
+              <span class="meta">INSTINCT SCIENCE · 2025–PRESENT</span>
+              <span class="case-head"><span class="case-title">Axon System</span><span class="more">Coming soon</span></span>
+              <span class="case-desc">Design tokens, shared components, and design ops across a 1M+ line&nbsp;codebase.</span>
             </div>
 
-            <a class="case glass" href="#work/puffin">
-              <span class="case-fold" aria-hidden="true"><span class="case-n">04</span><span class="case-tab">PUFFIN’</span></span>
-              <span class="case-full">
-                <span class="case-top"><span class="case-n">04</span><span class="meta">PUFFIN’ · 2026 · SOLO DESIGNER &amp; BUILDER</span></span>
-                <span class="case-metric"><b class="gr">Puffin’</b><small>ios &amp; watchos app · <span class="nowrap">multi-agent pipeline</span></small></span>
-                <strong>Shipping a live App Store product in 2–4 hours a week</strong>
-                <span class="more">READ CASE STUDY →</span>
-              </span>
+            <a class="case" href="#work/puffin">
+              <span class="meta">PUFFIN’ · 2026</span>
+              <span class="case-head"><span class="case-title">Puffin’</span><span class="more">Read case study →</span></span>
+              <span class="case-desc">A live iOS and WatchOS fitness app built in 2–4 hours a week using multi-agent AI&nbsp;workflows.</span>
             </a>
 
           </div>
@@ -237,7 +212,7 @@
               <h3 class="kicker">NOW</h3>
               <ul>
                 <li>Leading design at Instinct Science <span>· four senior designers, 75 engineers</span></li>
-                <li>Building Puffin <span>· a live iOS fitness app, with AI agents as the engineering team</span></li>
+                <li>Building Puffin <span>· a live iOS fitness app, with AI agents as the engineering&nbsp;team</span></li>
                 <li>Making videos <span>· UX with Luke and Luke van Zyl on YouTube</span></li>
               </ul>
             </div>
@@ -273,7 +248,7 @@
               <tr><th scope="row">Prototyping in code</th><td>Next.js and Vercel prototypes built with Grok Build (formerly Cursor) and Claude Code to validate ideas in real software.</td><td><strong>Weeks → Hours</strong><small>50+ prototypes shipped in Axon Labs</small></td></tr>
               <tr><th scope="row">AI workflows</th><td>Custom GPTs and multi-model agent pipelines that multiply the output of compact teams.</td><td><strong>19:1 ratio</strong><small>4 designers staying ahead of 75 engineers</small></td></tr>
               <tr><th scope="row">Design leadership</th><td>Mentoring senior designers, writing lightweight playbooks, and partnering across product and&nbsp;engineering.</td><td><strong>~30 people</strong><small>co-led design and engineering org at PwC</small></td></tr>
-              <tr><th scope="row">Shipping production</th><td>Hands-on builder who still opens production PRs and ships native apps end to&nbsp;end.</td><td><strong>5–10 PRs / wk</strong><small>production contributions at&nbsp;Instinct</small></td></tr>
+              <tr><th scope="row">Hands-on UI</th><td>Design leader who still ships UI polish, design-system updates, and native apps end to&nbsp;end.</td><td><strong>5–10 UI PRs / wk</strong><small>design-system &amp; UI updates at&nbsp;Instinct</small></td></tr>
               <tr><th scope="row">Enterprise scale</th><td>Global toolchain migrations, adoption playbooks, and Champions networks across distributed&nbsp;organizations.</td><td><strong>120+ designers</strong><small>Sketch → Figma migration, ~3.5 hrs/wk saved&nbsp;each</small></td></tr>
             </tbody>
           </table>
@@ -336,7 +311,7 @@
           <nav class="eyebrow crumbs" aria-label="Breadcrumb"><a href="#" data-go="0">HOME</a><span class="crumb-sep" aria-hidden="true">/</span><span aria-current="page">EXPERIENCE</span></nav>
           <h2 class="section-title">Experience.</h2>
           <ol class="roles">
-            <li><span class="when">2025 — PRESENT</span><div><h3>Instinct Science</h3><p class="meta">MANAGER, PRODUCT DESIGN</p><p>Leading four senior designers supporting 65–75 engineers; built Axon Labs, lead the Axon design system, and ship 5–10&nbsp;PRs/wk.</p></div></li>
+            <li><span class="when">2025 — PRESENT</span><div><h3>Instinct Science</h3><p class="meta">MANAGER, PRODUCT DESIGN</p><p>Leading four senior designers supporting 65–75 engineers; built Axon Labs, lead the Axon design system, and ship 5–10 UI&nbsp;PRs/wk.</p></div></li>
             <li><span class="when">2021 — 2025</span><div><h3>PwC</h3><p class="meta">SENIOR DESIGNER → DESIGN SYSTEM MANAGER</p><p>Co-led a 30-person design and engineering org serving 300+ product teams across 40+ territories; led the 120+ designer Figma migration.</p></div></li>
             <li><span class="when">EARLIER</span><div><h3>Blue Corona</h3><p class="meta">SENIOR DESIGNER</p><p>Built Blue Corona’s first design system and modular Figma generators that cut design production time by up to 80%.</p></div></li>
           </ol>
@@ -349,7 +324,7 @@
                 <button type="button" data-quote-step="1" aria-label="Next testimonial">→</button>
               </div>
             </div>
-            <div class="quote-stage glass">
+            <div class="quote-stage">
               <figure data-quote-panel="0">
                 <div class="quote-body">
                   <blockquote>
@@ -468,6 +443,7 @@
         <a href="#contact" data-go="6">Contact</a>
         <span class="d-sep" aria-hidden="true"></span>
         <a href="#writing">Writing</a>
+        <a href="#bookshelf">Bookshelf</a>
         <a href="#resume">Resume</a>
         <a href="#chat">Ask Luke</a>
       </nav>
@@ -496,6 +472,7 @@
         <ul class="m-links">
           <li><a href="#chat">Ask Luke</a></li>
           <li><a href="#writing">Writing</a></li>
+          <li><a href="#bookshelf">Bookshelf</a></li>
           <li><a href="#resume">Resume</a></li>
           <li><a href="https://www.linkedin.com/in/lukevz/" target="_blank" rel="noopener">LinkedIn ↗</a></li>
           <li><a href="https://www.youtube.com/@uxwithluke" target="_blank" rel="noopener">UX with Luke ↗</a></li>
@@ -524,6 +501,18 @@
         <div id="posts"></div>
       </div>
       <article class="article" id="article" hidden></article>
+    </div>
+  </div>
+
+  <div class="over over--bookshelf" id="bookshelf" role="dialog" aria-modal="true" aria-label="Bookshelf" tabindex="-1" hidden>
+    <header class="over-bar"><button data-close>← BACK</button><span id="bookshelf-crumb">BOOKSHELF</span><a class="over-act" href="https://www.goodreads.com/user/show/166896422-luke-van-zyl" target="_blank" rel="noopener">GOODREADS ↗</a></header>
+    <div class="posts" id="bookshelf-scroll">
+      <div class="writing-list">
+        <p class="eyebrow">BOOKSHELF · GOODREADS.COM/LUKE-VAN-ZYL</p>
+        <h2>Bookshelf</h2>
+        <p class="writing-sub" id="bookshelf-sub">Books read, grouped by year.</p>
+        <div id="books"></div>
+      </div>
     </div>
   </div>
 

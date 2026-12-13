@@ -23,7 +23,7 @@ I'm Manager of Product Design at Instinct Science (https://instinct.vet/), where
 
 ## How I'd describe myself in 3 sentences
 
-I'm a product design leader with 10+ years of experience scaling design systems, AI-assisted prototyping, and design-to-code workflows. My brain is wired for pattern recognition: I'm always looking for the shared systems, abstractions, and lightweight workflows that let small teams ship like big ones. I lead teams, architect infrastructure, and still ship production PRs every week.
+I'm a product design leader with 10+ years of experience scaling design systems, AI-assisted prototyping, and design-to-code workflows. My brain is wired for pattern recognition: I'm always looking for the shared systems, abstractions, and lightweight workflows that let small teams ship like big ones. I lead teams, architect infrastructure, and still ship UI updates every week.
 
 ## Things people often ask me about
 
