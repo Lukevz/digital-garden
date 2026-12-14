@@ -22,6 +22,7 @@
   const deckEl = $('#deck');
   const dNav = $$('.d-nav a[data-go]');
   const mNav = $$('.m-nav a');
+  const chipNav = $$('#chips a[data-go]');
   const desk = $('#desk');
   let idx = 0;
   let over = null;      // the open overlay element
@@ -89,6 +90,7 @@
     views.forEach((v, i) => v?.classList.toggle('is-view-active', i === idx));
     dNav.forEach((a) => (Number(a.dataset.go) === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
     mNav.forEach((a, i) => (i === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+    chipNav.forEach((a) => (Number(a.dataset.go) === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   }
 
   // Where the viewport is, for js/light.js, which tints the light to the current section.
@@ -1318,6 +1320,17 @@
     window.visualViewport.addEventListener('resize', syncChatViewport);
     window.visualViewport.addEventListener('scroll', syncChatViewport);
   }
+  /* The chips strip sits right under the collapsed chat bar, whose height shifts
+     while the boot animation runs. */
+  function syncChipsTop() {
+    if (!askBox || !flat.matches || rootEl.classList.contains('chat-open')) return;
+    const bar = askBox.querySelector('.bar');
+    if (!bar || !bar.offsetHeight) return;
+    rootEl.style.setProperty('--chips-top', `${Math.round(bar.getBoundingClientRect().bottom)}px`);
+  }
+  addEventListener('resize', syncChipsTop, { passive: true });
+  cliBoot?.addEventListener('transitionend', syncChipsTop);
+  askBox && new MutationObserver(syncChipsTop).observe(askBox, { attributes: true, attributeFilter: ['class', 'style'] });
   if (askToggle) {
     askToggle.addEventListener('click', () => {
       if (rootEl.classList.contains('chat-open')) closeChat();
@@ -2021,6 +2034,76 @@
     send.disabled = false;
     log.scrollTop = log.scrollHeight;
   });
+
+  /* ---- Location kicker: hold-to-hover decodes to Atlanta's coordinates ---- */
+  // runHeroBuild() rebuilds the kicker's children a few seconds after load,
+  // detaching any span grabbed at boot — so resolve the label from the DOM
+  // on every touch instead of holding a reference to it.
+  const locLabel = $('#loc-label');
+  if (locLabel) {
+    const LOC_TEXT = locLabel.textContent;
+    const LOC_FINAL = '33.7490° N, 84.3880° W';
+    const POOL = '0123456789.°NWSE';
+    const live = () => $('#loc-label');
+    let hoverTimer = 0;
+    let decodeTimer = 0;
+    let lockTimer = 0;
+    const stop = () => {
+      clearTimeout(hoverTimer);
+      clearInterval(decodeTimer);
+      clearTimeout(lockTimer);
+      const el = live();
+      if (!el) return;
+      el.classList.remove('is-encoding', 'is-locked');
+      el.textContent = LOC_TEXT;
+    };
+    const decode = () => {
+      if (still.matches || !live()) return;
+      clearTimeout(lockTimer);
+      const t0 = performance.now();
+      const DUR = 3600;
+      decodeTimer = setInterval(() => {
+        const el = live();
+        if (!el) { clearInterval(decodeTimer); return; }
+        const t = Math.min(1, (performance.now() - t0) / DUR);
+        // Smootherstep: the lock-in creeps in from both ends instead of
+        // sweeping at a constant clip.
+        const eased = t * t * t * (t * (t * 6 - 15) + 10);
+        // Characters lock in from the left as the scramble settles. The
+        // thresholds stop short of 1 so the last characters settle before
+        // the final tick rather than snapping on it.
+        el.textContent = Array.from(LOC_FINAL, (ch, i) => {
+          if (ch === ' ' || ch === ',') return ch;
+          const at = (i + 1) / (LOC_FINAL.length + 3);
+          return eased >= at ? ch : POOL[(Math.random() * POOL.length) | 0];
+        }).join('');
+        el.classList.add('is-encoding');
+        if (t >= 1) {
+          clearInterval(decodeTimer);
+          el.textContent = LOC_FINAL;
+          el.classList.remove('is-encoding');
+          el.classList.add('is-locked');
+          lockTimer = setTimeout(stop, 4000);
+        }
+      }, 60);
+    };
+    const locKicker = locLabel.closest('.kicker--loc');
+    locKicker.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse' || still.matches) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(decode, 1000);
+    });
+    locKicker.addEventListener('pointerleave', () => {
+      clearTimeout(hoverTimer);
+      if (!live()?.classList.contains('is-locked')) stop();
+    });
+    // Touch has no hover, so a tap decodes right away.
+    locKicker.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || still.matches) return;
+      clearTimeout(hoverTimer);
+      decode();
+    });
+  }
 
   /* ---- Start ---- */
 
