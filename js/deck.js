@@ -88,6 +88,7 @@
 
   function paint() {
     views.forEach((v, i) => v?.classList.toggle('is-view-active', i === idx));
+    deckEl?.classList.toggle('is-home', idx === 0);
     dNav.forEach((a) => (Number(a.dataset.go) === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
     mNav.forEach((a, i) => (i === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
     chipNav.forEach((a) => (Number(a.dataset.go) === idx ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
@@ -719,6 +720,24 @@
     .catch(() => load('/content/hey-world.json'))
     .catch((e) => { posts = null; throw e; }));
 
+  // The third tile under the hero is the newest post, whatever is pinned in the list.
+  const latestTile = $('.tile--writing');
+  if (latestTile) {
+    const when = (x) => Date.parse(x.isoDate || x.date) || 0;
+    getPosts().then((list) => {
+      const x = [...list].sort((a, b) => when(b) - when(a))[0];
+      if (!x) return;
+      const hasBody = !!(x.slug && x.html);
+      latestTile.href = hasBody ? `#writing/${x.slug}` : x.url;
+      if (hasBody) { latestTile.removeAttribute('target'); latestTile.removeAttribute('rel'); }
+      else { latestTile.target = '_blank'; latestTile.rel = 'noopener'; }
+      $('.tile-meta', latestTile).textContent = `LATEST POST · ${x.date}`;
+      $('.tile-name', latestTile).textContent = x.title;
+      const yr = $('.fl--wide code', latestTile);
+      if (yr && x.isoDate) yr.textContent = x.isoDate.slice(0, 4);
+    }).catch(() => {});
+  }
+
   let books;
   const getBooks = () => (books ||= load('/content/more/bookshelf.json')
     .catch((e) => { books = null; throw e; }));
@@ -1031,9 +1050,10 @@
             continue;
           }
           const copy = src.cloneNode(false);
-          if (src.tagName === 'A') copy.classList.add('st-tok');
+          const host = src.tagName === 'A' || src.classList?.contains('hl');
+          if (host) copy.classList.add('st-tok');
           parent.append(copy);
-          appendPart(copy, Array.from(src.childNodes), src.tagName === 'A' ? copy : hostLink);
+          appendPart(copy, Array.from(src.childNodes), host ? copy : hostLink);
         }
       }
     };
@@ -1526,6 +1546,22 @@
   }
   botFace('idle');
   $('.ask-head').prepend(bot);
+
+  // The headline's phrases are questions: pick one and it is asked in the chat.
+  function askFromHero(b) {
+    if (typeof finishCli === 'function' && cliState !== 'ready') finishCli(false);
+    if (flat.matches && typeof openChat === 'function') openChat();
+    $('#q').value = b.dataset.ask;
+    $('#ask').requestSubmit();
+  }
+  heroMain?.addEventListener('click', (e) => {
+    const b = e.target.closest('.hl[data-ask]');
+    if (b) askFromHero(b);
+  });
+  heroMain?.addEventListener('keydown', (e) => {
+    const b = e.target.closest?.('.hl[data-ask]');
+    if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); askFromHero(b); }
+  });
 
   // A suggested prompt asks itself; a row of /help runs its command.
   log.addEventListener('click', (e) => {

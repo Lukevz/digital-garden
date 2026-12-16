@@ -80,27 +80,13 @@
 <body>
   <div class="desk" id="desk">
     <div class="beams" aria-hidden="true"><i style="--x:90;--y:-15;--w:15;--h:110;--a:0.14;--b:1.6"></i><i class="violet" style="--x:113;--y:-20;--w:13;--h:110;--a:0.08;--b:2"></i><i style="--x:-20;--y:30;--w:12;--h:90;--a:0.1;--b:1.8"></i><i class="mint" style="--x:-4;--y:42;--w:10;--h:70;--a:0.05;--b:2.2"></i><i style="--x:126;--y:30;--w:12;--h:80;--a:0.07;--b:2"></i></div>
-    <main class="deck" id="deck">
+    <main class="deck is-home" id="deck">
     <section class="card card--hero" data-card="hero" aria-label="Hero">
       <div class="card-in">
         <div class="card-scroll"><div class="stage">
           <div class="hero-main">
-            <div class="spec" aria-hidden="true">
-              <span class="spec-ruler spec-ruler--t"></span>
-              <span class="spec-ruler spec-ruler--r"></span>
-              <span class="spec-ruler spec-ruler--b"></span>
-              <span class="spec-ruler spec-ruler--l"></span>
-              <span class="spec-frame"></span>
-              <span class="spec-mark spec-mark--tl"></span>
-              <span class="spec-mark spec-mark--tr"></span>
-              <span class="spec-mark spec-mark--bl"></span>
-              <span class="spec-mark spec-mark--br"></span>
-              <span class="spec-dim spec-dim--w"></span>
-              <span class="spec-label spec-label--w" id="spec-dim-w">HERO</span>
-              <span class="spec-dim spec-dim--h"></span>
-              <span class="spec-label spec-label--h" id="spec-dim-h">100VH</span>
-            </div>
             <div class="hero-top">
+              <img class="hero-avatar" src="/images/deck/luke.webp" alt="Luke van Zyl" width="340" height="442">
               <svg class="mono-mark" viewBox="0 0 1641 621" width="1641" height="621" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <linearGradient id="etch-l-grad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stop-color="#fff"/><stop offset="0.75" stop-color="#fff"/><stop offset="1" stop-color="#000"/>
@@ -136,7 +122,7 @@
             </div>
             <div class="intro">
               <p class="kicker kicker--loc"><svg class="kicker-pin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span id="loc-label">ATLANTA, GA</span></p>
-              <h1>I build design systems and AI workflows that let small teams ship like big&nbsp;ones.</h1>
+              <h1>I build <span class="hl hl--purple" role="button" tabindex="0" data-ask="What design systems work have you done?" title="Ask me about this">design systems</span> and <span class="hl hl--teal" role="button" tabindex="0" data-ask="How do you use AI in design work?" title="Ask me about this">AI&nbsp;workflows</span> that let <span class="hl hl--blue" role="button" tabindex="0" data-ask="What does your team look like?" title="Ask me about this">small teams ship like big&nbsp;ones.</span></h1>
               <p class="lede">Manager of Product Design at Instinct, formerly PwC, with 10+ years scaling design ops, enterprise systems, and code-based prototyping while still shipping UI. Currently <span class="nowrap">building&nbsp;<a class="has-fav" href="https://www.startpuffin.com/" target="_blank" rel="noopener"><img class="link-fav" src="/images/puffin-favicon.png" width="64" height="64" alt=""><span>Puffin</span></a></span> <span class="nowrap">and&nbsp;<a class="has-fav" href="https://studiolo.digital" target="_blank" rel="noopener"><svg class="link-fav link-fav--svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span>Studiolo</span></a>.</span></p>
             </div>
           </div>
@@ -154,10 +140,28 @@
                 <p class="try"><button type="button" data-ask>What does your team look like?</button></p>
                 <p class="try"><button type="button" data-ask>How do you use AI in design work?</button></p>
                 <p class="try"><button type="button" data-ask>What is Puffin?</button></p>
-                <p class="o-line"><span class="o-dim">Or type /help for commands.</span></p>
               </div>
               <form id="ask"><ul class="slash" id="slash" role="listbox" aria-label="Commands" hidden></ul><button type="button" class="slash-btn" id="slash-btn" aria-label="Slash commands" title="Commands (/)">/</button><input id="q" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="slash" aria-expanded="false" maxlength="1000" placeholder="ask about my work, or /help" aria-label="Your question"><kbd>⌘K</kbd><button type="submit" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button></form>
             </div>
+          </div>
+          <div class="hero-tiles">
+            <a class="tile tile--puffin" href="#work/puffin">
+              <span class="tile-band" aria-hidden="true"><i class="fl fl--img" style="--x:7%;--b:3.4rem;--r:-9deg;--d:0ms"><img src="/images/puffin-favicon.png" alt="" width="64" height="64"></i><i class="fl" style="--x:31%;--b:5.4rem;--r:7deg;--d:70ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg></i><i class="fl" style="--x:55%;--b:3.2rem;--r:-6deg;--d:140ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M9 18v3h6v-3"/><path d="M9 6V3h6v3"/></svg></i><i class="fl" style="--x:78%;--b:5.0rem;--r:10deg;--d:210ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1.786 3-2.791 3-4 2z"/></svg></i></span><span class="tile-body">
+              <span class="tile-meta">CASE STUDY · PUFFIN’</span>
+              <span class="tile-title"><span class="tile-name">A live iOS and WatchOS fitness app</span><span class="tile-go" aria-hidden="true">→</span></span>
+              <span class="tile-desc">Built in 2–4 hours a week using multi-agent AI&nbsp;workflows.</span></span>
+            </a>
+            <a class="tile tile--axon" href="#work/axon-labs">
+              <span class="tile-band" aria-hidden="true"><i class="fl" style="--x:7%;--b:4.6rem;--r:-6deg;--d:0ms"><b class="sw"></b><b class="sw sw--2"></b></i><i class="fl fl--wide" style="--x:33%;--b:3.2rem;--r:5deg;--d:80ms"><code>--accent</code></i><i class="fl" style="--x:70%;--b:5.2rem;--r:-9deg;--d:160ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg></i><i class="fl" style="--x:86%;--b:3.0rem;--r:8deg;--d:230ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4a2 2 0 0 0-2 2v3a2 3 0 0 1-2 3a2 3 0 0 1 2 3v3a2 2 0 0 0 2 2"/><path d="M17 4a2 2 0 0 1 2 2v3a2 3 0 0 0 2 3a2 3 0 0 0-2 3v3a2 2 0 0 1-2 2"/></svg></i></span><span class="tile-body">
+              <span class="tile-meta">CASE STUDY · AXON LABS</span>
+              <span class="tile-title"><span class="tile-name">Prototyping on live design tokens</span><span class="tile-go" aria-hidden="true">→</span></span>
+              <span class="tile-desc">Code-based prototypes that helped four designers keep up with 75&nbsp;engineers.</span></span>
+            </a>
+            <a class="tile tile--writing" href="#writing">
+              <span class="tile-band" aria-hidden="true"><i class="fl" style="--x:9%;--b:3.4rem;--r:-8deg;--d:0ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 13h6"/><path d="M9 17h6"/></svg></i><i class="fl" style="--x:36%;--b:5.4rem;--r:6deg;--d:80ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.828 2.828 0 1 0-4-4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg></i><i class="fl fl--wide" style="--x:62%;--b:3.2rem;--r:-5deg;--d:160ms"><code>2025</code></i></span><span class="tile-body">
+              <span class="tile-meta">LATEST POST · HEY WORLD</span>
+              <span class="tile-title"><span class="tile-name">2025 Year in Review</span><span class="tile-go" aria-hidden="true">→</span></span></span>
+            </a>
           </div>
         </div></div>
       </div>

@@ -43,6 +43,9 @@
   --display:'Allo','Space Grotesk',sans-serif; --text:'Allo','Space Grotesk',system-ui,sans-serif;
   --code:'Paper Mono',ui-monospace,monospace; --label:'Paper Mono',ui-monospace,monospace;
   --edge-r:.8rem; --term-r:.8rem;
+  --bento-r:1.6rem; --dot:rgba(255,255,255,.3);
+  --hl-ink:#FFFFFF;
+  --hl-purple:rgba(150,96,206,.46); --hl-teal:rgba(52,176,134,.42); --hl-blue:rgba(74,134,226,.44);
 }
 
 /* Morning (5:00 AM – 11:59 AM Atlanta): neutral architectural daylight, cool steel-sky light. */
@@ -53,6 +56,9 @@ html[data-theme="morning"],html[data-theme="afternoon"]{
   --v-red:#B91C1C; --v-red-hi:#DC2626; --v-green:#15803D; --v-green-hi:#16A34A;
   --v-amber:#A16207; --v-amber-hi:#CA8A04; --v-blue:#1E40AF; --v-blue-hi:#2563EB;
   --v-purple:#4338CA; --v-teal:#0F766E;
+  --dot:rgba(9,9,11,.22);
+  --hl-ink:#27272A;
+  --hl-purple:rgba(150,96,206,.3); --hl-teal:rgba(40,160,120,.3); --hl-blue:rgba(60,120,210,.3);
   --sage:#2E2E35; --focus:#27272A;
   --line:#E4E4E7; --line-hi:#D4D4D8; --line-sub:rgba(9,9,11,.09); --line-faint:rgba(9,9,11,.06);
   --hover-bg:#EFEFF1; --hover-bg-hi:#E4E4E7;
@@ -177,7 +183,8 @@ h2{font:600 4rem/1.18 var(--display);letter-spacing:-.015em;color:var(--hi);text
 .cli-rail{display:none}
 
 /* ---- 01 Hero ---- */
-.hero-top{display:flex;align-items:center;justify-content:space-between;gap:2.4rem;margin-bottom:3.6rem}
+.hero-top{display:flex;align-items:center;justify-content:flex-start;gap:2.2rem;margin-bottom:3.6rem}
+.hero-avatar{width:10.4rem;height:10.4rem;flex:none;border-radius:50%;object-fit:cover;object-position:50% 44%;border:1px solid var(--line-hi)}
 .mono-mark{display:block;width:clamp(10rem,24vw,13.6rem);height:auto;margin:0;color:var(--hi);opacity:.94}
 .mono-mark .mono-stroke{stroke:var(--mono-stroke);stroke-width:9}
 @keyframes etch-l{from{transform:translateY(-1360px)}to{transform:translateY(-300px)}}
@@ -212,6 +219,13 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 .stream-caret::after{content:'';position:absolute;left:.08em;bottom:-.14em;width:.42em;height:.9em;background:var(--ink);box-shadow:0 0 10px var(--caret-glow);animation:blink .85s step-end infinite}
 .st-tok:not(.is-on){visibility:hidden}
 .spec,.sec-skel{display:none}
+.hl{padding:0 .14em;border-radius:.3rem;background:linear-gradient(transparent 46%,var(--hl) 46%,var(--hl) 100%);color:var(--hl-ink);cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:filter .2s}
+.hl:hover,.hl:focus-visible{filter:brightness(1.35)}
+.hl:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.hl--purple{--hl:var(--hl-purple)}
+.hl--teal{--hl:var(--hl-teal)}
+.hl--blue{--hl:var(--hl-blue)}
+.hero-tiles{display:none}
 .lede{max-width:60rem;font-size:2.1rem;color:var(--body);text-wrap:pretty}
 .lede a{color:var(--hi);text-decoration:underline;text-underline-offset:.35rem;text-decoration-thickness:1px;text-decoration-color:var(--accent-ring);transition:color .2s,text-decoration-color .2s}
 .lede a:hover{color:var(--v-blue);text-decoration-color:var(--v-blue)}
@@ -804,6 +818,59 @@ html.chat-open .m-head,html.chat-open .m-menu{display:none}
   .intro .kicker{margin-bottom:2.2rem}
   h1{font-size:clamp(4.2rem,3.2vw,5.2rem);line-height:1.14}
   .lede{font-size:2.2rem;max-width:74rem}
+
+  /* ---- Home is a bento: the identity tile, the chat, three links. Sections keep the 1/3 + 2/3 pane. ---- */
+  .deck.is-home{grid-template-columns:minmax(0,1fr) var(--cli-col);grid-template-rows:minmax(0,2fr) minmax(0,1fr);gap:1.6rem}
+  .deck.is-home .ask-slot{grid-column:2;grid-row:1 / 3}
+  .deck.is-home .card--hero .ask{--term-r:var(--bento-r);border-radius:var(--bento-r)}
+  .deck.is-home .hero-main{grid-column:1;grid-row:1;border:1px solid var(--line-sub);border-radius:var(--bento-r);background:var(--card);padding:2.6rem 3rem;overflow:hidden}
+  .deck.is-home{position:relative;isolation:isolate}
+  .deck.is-home::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(circle,var(--dot) 1px,transparent 1.6px);background-size:2.4rem 2.4rem;background-position:center;-webkit-mask-image:linear-gradient(115deg,rgba(0,0,0,.62) 0,rgba(0,0,0,.14) 78%);mask-image:linear-gradient(115deg,rgba(0,0,0,.62) 0,rgba(0,0,0,.14) 78%)}
+  .deck.is-home .hero-top{margin-bottom:1.4rem}
+  .deck.is-home .hero-top{position:static;z-index:auto;min-height:6.4rem}
+  .deck.is-home .hero-avatar{position:absolute;z-index:0;right:0;bottom:0;width:36%;height:114%;border:0;border-radius:0;object-position:50% 100%;-webkit-mask-image:linear-gradient(to right,transparent,#000 55%);mask-image:linear-gradient(to right,transparent,#000 55%)}
+  .deck.is-home .hero-top .mono-mark{width:clamp(7.5rem,6vw,9rem)}
+  .deck.is-home .intro{margin:0;padding:0;max-width:none}
+  .deck.is-home .intro .kicker{margin-bottom:1.6rem}
+  .deck.is-home h1{font-size:clamp(3.8rem,3.2vw,4.8rem);line-height:1.28;max-width:70rem}
+  .deck.is-home h1::after{display:none}
+  .deck.is-home .lede{font-size:1.8rem;line-height:1.6;max-width:62rem;margin-top:2rem}
+  .deck:not(.is-home) .hero-tiles{display:none}
+  .hero-tiles{display:grid;grid-column:1;grid-row:2;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto;column-gap:1.6rem;row-gap:0;min-height:0}
+  .tile{position:relative;display:grid;grid-row:1 / 3;grid-template-rows:subgrid;min-height:0;min-width:0;overflow:hidden;padding:0;border:1px solid var(--line-sub);border-radius:var(--bento-r);background:var(--card);color:var(--body);transition:border-color .2s,background-color .2s}
+  .tile:hover,.tile:focus-visible{border-color:var(--line-hi);background:var(--panel)}
+  .tile--puffin{--glow:rgba(45,212,191,.38)}
+  .tile--axon{--glow:rgba(82,169,255,.38)}
+  .tile--writing{--glow:rgba(241,161,13,.34)}
+  .tile-band{min-height:0;background:radial-gradient(110% 150% at 25% 130%,var(--glow),transparent 62%),var(--panel)}
+  .tile-body{position:relative;display:flex;flex-direction:column;flex:none;margin-top:-1.8rem;padding:1.6rem 1.6rem 1.6rem;border-top:1px solid var(--line-sub);border-radius:var(--bento-r) var(--bento-r) 0 0;background:inherit}
+  .tile-band{position:relative}
+  .tile--puffin{--ic:#5eead4}
+  .tile--axon{--ic:var(--v-blue-hi)}
+  .tile--writing{--ic:var(--v-amber-hi)}
+  .fl{position:absolute;left:var(--x);bottom:calc(var(--b) - .8rem);z-index:0;display:grid;place-items:center;min-width:4rem;height:4rem;padding:0 1rem;gap:.5rem;grid-auto-flow:column;border:1px solid var(--line-hi);border-radius:1.1rem;background:var(--card);color:var(--ic);box-shadow:0 1rem 2.4rem rgba(0,0,0,.4);translate:0 11rem;rotate:0deg;opacity:0;pointer-events:none;transition:translate .2s ease-in,rotate .2s ease-in,opacity .15s ease-in}
+  .fl svg{width:2rem;height:2rem}
+  .fl img{width:2.4rem;height:2.4rem;border-radius:.6rem}
+  .fl--img{padding:0 .7rem}
+  .fl code{font:500 1.25rem/1 var(--code);letter-spacing:.02em;color:var(--hi)}
+  .sw{width:1.6rem;height:1.6rem;border-radius:50%;background:var(--v-blue)}
+  .sw--2{margin-left:-.7rem;background:var(--v-purple,#8b5cf6);box-shadow:0 0 0 2px var(--card)}
+  .tile:hover .fl,.tile:focus-visible .fl{translate:0 0;rotate:var(--r);opacity:1;transition:translate .6s cubic-bezier(.34,1.5,.5,1) var(--d),rotate .6s cubic-bezier(.34,1.5,.5,1) var(--d),opacity .2s ease-out var(--d)}
+  .tile-meta{font:500 1.15rem/1.4 var(--label);letter-spacing:.16em;color:var(--dim)}
+  .tile-title{display:flex;align-items:flex-start;justify-content:space-between;gap:1.2rem;margin-top:.5rem;font:500 2.2rem/1.2 var(--display);letter-spacing:-.01em;color:var(--hi);text-wrap:pretty}
+  .tile-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  .tile-go{flex:none;font:400 1.8rem/1.4 var(--label);color:var(--dim);transition:translate .2s,color .2s}
+  .tile:hover .tile-go,.tile:focus-visible .tile-go{translate:.3rem 0;color:var(--hi)}
+  .tile-desc{margin-top:.7rem;font:400 1.5rem/1.5 var(--text);color:var(--soft);text-wrap:pretty}
+  html.js .card--hero:not(.is-launched) .tile{opacity:0;pointer-events:none}
+}
+@media (min-width:1240px) and (prefers-reduced-motion:no-preference){
+  .card--hero.is-launched .tile{animation:hero-rise 760ms cubic-bezier(.22,1,.36,1) both}
+  .card--hero.is-launched .tile--puffin{animation-delay:.9s}
+  .card--hero.is-launched .tile--axon{animation-delay:1.02s}
+  .card--hero.is-launched .tile--writing{animation-delay:1.14s}
+}
+@media (min-width:1240px){
 
   /* Draughtsman rulers & registration guides shown as hero launches */
   .hero-main .spec{display:block;position:absolute;inset:0;z-index:2;pointer-events:none;--spec-inset:0px;--spec-radius:var(--term-r);--spec-corner:2rem;--spec-tick:10px;--t-frame:0ms;--t-tick:140ms;--t-out:3050ms;color:var(--spec-ink);font:600 .95rem/1 var(--code);letter-spacing:.16em;text-transform:uppercase}
