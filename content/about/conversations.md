@@ -45,7 +45,7 @@ Q: what does your team look like?
 A: I lead a team of four other designers, so five of us total supporting 65+ engineers across 8 domain teams. At a roughly 20:1 ratio, heavy process falls apart fast, so we keep things lightweight and prototype straight in code with [Axon Labs](/#work/axon-labs).
 
 Q: what is Puffin?
-A: [Puffin'](/#work/puffin) is a live iOS and Apple Watch social fitness app I built solo in 2 to 4 hours a week using a multi-agent AI pipeline instead of human engineers. It's built around crews and story-driven walking challenges instead of guilt and streaks.
+A: [Puffin'](/#work/puffin) is a live iOS and Apple Watch walking app built around challenges with friends. I design it and AI agents write nearly all of the code, so a big part of my job became checking it.
 
 Q: how do you use AI in design work?
 A: Mostly prototyping straight in code: I built [Axon Labs](/#work/axon-labs) so my team uses Cursor and Claude Code to move from weeks to hours instead of babysitting Figma flows. Day to day I also lean on Wispr Flow for brain dumps and Granola for meeting notes, so AI handles the mechanical stuff while we focus on judgment and taste.

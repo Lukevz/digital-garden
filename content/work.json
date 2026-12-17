@@ -232,8 +232,8 @@
     "tag": "CASE 04",
     "crumb": "PUFFIN’",
     "eyebrow": "PUFFIN’ / 2026",
-    "headline": "Shipping a live App Store product in 2–4 hours a week",
-    "lede": "A native iPhone and Apple Watch social walking companion designed, architected, and shipped solo using a multi-agent AI development workflow.",
+    "headline": "Agents write the code. My job became checking it.",
+    "lede": "Puffin’ is a live iPhone and Apple Watch walking app. I design it, AI agents write nearly all of it, and I had to design how their work gets checked.",
     "link": {
       "label": "STARTPUFFIN.COM ↗",
       "href": "https://startpuffin.com"
@@ -241,49 +241,50 @@
     "rows": [
       [
         "ROLE",
-        "Solo Designer & Builder"
+        "Designer, product owner, final approver"
       ],
       [
         "TEAM",
-        "No human engineers · Claude, ChatGPT, Gemini & Grok CLIs"
+        "Me, AI agents, one outside contributor"
       ],
       [
-        "CADENCE",
-        "2–4 hours/week"
+        "TIMELINE",
+        "Aug 2026 to now · 15 App Store versions"
       ],
       [
         "STACK",
-        "SwiftUI, Apple Watch, Supabase, Git Worktrees"
+        "SwiftUI, Watch, Supabase · Claude builds, Gemini audits"
       ]
     ],
-    "problem": "Fitness apps run on guilt, streaks, and dense dashboards. I wanted a low-pressure walking companion—closer to Baymax than a performance tracker—built around crews and story-driven challenges, without hiring an engineer or spending months learning SwiftUI.",
+    "problem": "I can design an app. I can’t read Swift as fast as agents write it. In November 129 changes merged, some written while I slept, into an app that handles people’s workout data. The tests were green. I needed a way to know whether green meant anything, and which changes should stop and wait for me.",
     "visual": {
       "type": "puffin-pipeline",
-      "label": "MULTI-AGENT PIPELINE",
-      "caption": "Spec-first constraints fan out to isolated git worktrees and cross-model diff review before shipping."
+      "label": "HOW A CHANGE SHIPS · DEC 2026",
+      "caption": "Agents build and review. Risky work waits for my yes by written rule, not by lock."
     },
     "decisions": [
       {
-        "title": "Run agents like an engineering org",
-        "body": "Isolated git worktrees, parallel branches, and spec-first work: my job is defining constraints and state transitions rather than writing boilerplate Swift."
+        "title": "A different model checks the builder",
+        "body": "Claude writes the code, so Gemini red-teams risky plans and changes and audits weekly. I tried a four-model panel once and kept one second opinion. How often it’s wrong isn’t measured. One catch: a tagged walk crossing midnight nearly counted twice."
       },
       {
-        "title": "Never let one model grade its own homework",
-        "body": "Diffs route across Claude, ChatGPT, Gemini, and Grok CLIs—catching blind spots and killing single-model sycophancy."
+        "title": "A test counts once it has failed",
+        "body": "All three times the gate sent work back, a new test didn’t prove the feature worked. In a separate sweep I had the app broken 23 times: tests caught 19, with one real gap. Recent briefs ask for a deliberate break as proof; it isn’t a standing rule yet."
       },
       {
-        "title": "Kill the working 2D branch",
-        "body": "Static 2D avatar layers wouldn’t scale to future merch, so I pivoted to a declarative 3D architecture—keeping the system extensible as the app grows."
+        "title": "Not everything waits for me",
+        "body": "I didn’t want to be a rubber stamp: in one day, 22 of my 28 answers began “yes” or “sure”. Agents settle routine work alone. Database, privacy, points, every visual and every release wait for my yes. The cost: a rule only holds if agents follow it."
       }
     ],
-    "metric": "Live",
+    "metric": "15 releases",
     "outcomes": [
-      "Free on the iOS App Store for iPhone and Apple Watch with a live Supabase backend",
-      "Continuous shipping in 2–4 hours/week via a multi-agent workflow",
-      "About 10 users as of November",
-      "Gave me firsthand intuition for where coding agents silently drift in production"
+      "Free on the App Store since August 26: 15 versions and 339 merged changes in under four months.",
+      "Caught before release: a database change with passing tests that would have blocked account deletion.",
+      "Missed: the backup failed 19 nights unnoticed. The health check built since was red on 84% of passes.",
+      "Stalled: my flat-rate plan hit its weekly limit and 73 scheduled agent runs failed over three days.",
+      "Still small: 14 accounts active in a week at last count (Dec 2), mine, family and test accounts included."
     ],
-    "hind": "With no human reading every line, the bottleneck moves from generation to verification. Building Puffin’ gave me firsthand intuition for where agents silently drift.",
+    "hind": "I built a locked-down pipeline with an independent gate, used it for four days, then moved to full-access workers the gate can’t see. From Dec 8 to 16, 72 merged changes never got its verdict, and reconnecting it is still open. Next time I attach checks to the work, not the pipeline.",
     "galleries": [
       {
         "kicker": "01 / THE APP",
@@ -314,7 +315,7 @@
         ]
       },
       {
-        "kicker": "02 / CREWS & STORIES",
+        "kicker": "02 / STORIES & THE WEEK",
         "title": "Cheering each other on",
         "layout": "phones",
         "items": [
@@ -342,18 +343,54 @@
         ]
       },
       {
-        "kicker": "03 / THE PIPELINE",
-        "title": "The agents, as an office",
-        "layout": "wide",
-        "items": [
-          {
-            "src": "/images/puffin/agent-office.webp",
-            "alt": "Agent office view showing each coding agent at its desk",
-            "w": 1800,
-            "h": 1390,
-            "caption": "A live view of which agent is working, asleep or stuck, and what is waiting on me (shown in demo mode)."
-          }
-        ]
+        "kicker": "03 / THE CHECKS",
+        "title": "Green tests, broken feature",
+        "layout": "checks",
+        "story": [
+          [
+            "WHAT THE BUILDER DELIVERED",
+            "A database change for a new social feature, with all 21 server tests passing. It was already on the staging copy."
+          ],
+          [
+            "WHAT A SECOND REVIEW FOUND",
+            "Anyone who had ever created something with it couldn’t delete their account. One rule cleared a field on deletion and another refused the change. The tests never deleted a user."
+          ],
+          [
+            "WHAT CHANGED",
+            "Fixed, a deletion test added, staging rolled back and re-applied. It never reached production."
+          ]
+        ],
+        "months": {
+          "title": "MERGED CHANGES AND APP STORE VERSIONS, BY MONTH",
+          "rows": [
+            [
+              "AUG*",
+              16,
+              3
+            ],
+            [
+              "SEP",
+              13,
+              1
+            ],
+            [
+              "OCT",
+              20,
+              2
+            ],
+            [
+              "NOV",
+              129,
+              7
+            ],
+            [
+              "DEC*",
+              161,
+              2
+            ]
+          ],
+          "note": "* Part months: August from the 19th, December to the 16th."
+        }
       }
     ]
   }

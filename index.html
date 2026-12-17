@@ -133,10 +133,11 @@
               <div class="bar"><span id="ask-title">Ask Luke</span><div class="badge" tabindex="0">EXPERIMENTAL<span class="tip" role="tooltip">This is an experimental, locally run AI chat built from my own notes. Answers might occasionally be wrong, so it’s mostly here for fun and&nbsp;exploration.</span></div><button type="button" class="cli-collapse" id="cli-collapse" aria-label="Collapse sidebar" title="Collapse sidebar (Esc)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M9.75 2.5v11"/><path class="chev" d="M5 6.25L6.75 8 5 9.75"/></svg></button><button type="button" class="ask-toggle" id="ask-toggle" aria-expanded="false">EXPAND</button></div>
               <div class="ask-head"><p class="md-h">Ask Luke<span class="sys">A fully local, private AI version of me, answering from my own&nbsp;notes.</span></p></div>
               <div class="log" id="log" role="log" aria-live="polite" tabindex="0" aria-label="Conversation">
-                <p class="help-h">Try asking:</p>
-                <p class="try"><button type="button" data-ask>What does your team look like?</button></p>
-                <p class="try"><button type="button" data-ask>How do you use AI in design work?</button></p>
-                <p class="try"><button type="button" data-ask>What is Puffin?</button></p>
+              </div>
+              <div class="starters" id="starters">
+                <button type="button" data-ask>What does your team look like?</button>
+                <button type="button" data-ask>How do you use AI in design work?</button>
+                <button type="button" data-ask>What is Puffin?</button>
               </div>
               <form id="ask"><ul class="slash" id="slash" role="listbox" aria-label="Commands" hidden></ul><input id="q" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="slash" aria-expanded="false" maxlength="1000" placeholder="Ask about my work" aria-label="Your question"><kbd>⌘K</kbd><button type="submit" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button></form>
             </div>
@@ -146,7 +147,7 @@
               <span class="tile-band" aria-hidden="true"><i class="fl fl--img" style="--x:7%;--b:3.4rem;--r:-9deg;--d:0ms"><img src="/images/puffin-favicon.png" alt="" width="64" height="64"></i><i class="fl" style="--x:31%;--b:5.4rem;--r:7deg;--d:70ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg></i><i class="fl" style="--x:55%;--b:3.2rem;--r:-6deg;--d:140ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M9 18v3h6v-3"/><path d="M9 6V3h6v3"/></svg></i><i class="fl" style="--x:78%;--b:5.0rem;--r:10deg;--d:210ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1.786 3-2.791 3-4 2z"/></svg></i></span><span class="tile-body">
               <span class="tile-meta">CASE STUDY · PUFFIN’</span>
               <span class="tile-title"><span class="tile-name">A live iOS and WatchOS fitness app</span><span class="tile-go" aria-hidden="true">→</span></span>
-              <span class="tile-desc">Built in 2–4 hours a week using multi-agent AI&nbsp;workflows.</span></span>
+              <span class="tile-desc">AI agents write the code. My job became checking&nbsp;it.</span></span>
             </a>
             <a class="tile tile--axon" href="#work/axon-labs">
               <span class="tile-band" aria-hidden="true"><i class="fl" style="--x:7%;--b:4.6rem;--r:-6deg;--d:0ms"><b class="sw"></b><b class="sw sw--2"></b></i><i class="fl fl--wide" style="--x:33%;--b:3.2rem;--r:5deg;--d:80ms"><code>--accent</code></i><i class="fl" style="--x:70%;--b:5.2rem;--r:-9deg;--d:160ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg></i><i class="fl" style="--x:86%;--b:3.0rem;--r:8deg;--d:230ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4a2 2 0 0 0-2 2v3a2 3 0 0 1-2 3a2 3 0 0 1 2 3v3a2 2 0 0 0 2 2"/><path d="M17 4a2 2 0 0 1 2 2v3a2 3 0 0 0 2 3a2 3 0 0 0-2 3v3a2 2 0 0 1-2 2"/></svg></i></span><span class="tile-body">
@@ -192,7 +193,7 @@
             <a class="case" href="#work/puffin">
               <span class="meta">PUFFIN’ · 2026</span>
               <span class="case-head"><span class="case-title">Puffin’</span><span class="more">Read case study →</span></span>
-              <span class="case-desc">A live iOS and WatchOS fitness app built in 2–4 hours a week using multi-agent AI&nbsp;workflows.</span>
+              <span class="case-desc">A live iOS and WatchOS fitness app. AI agents write the code, and my job became checking&nbsp;it.</span>
             </a>
 
           </div>

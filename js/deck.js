@@ -649,18 +649,24 @@
         h('div', { className: 'viz-node tone-sky' }, h('strong', { textContent: '65+ ENGS' }), h('span', { className: 'vn-s', textContent: '+ Coding agents' })));
       kids.push(head, ai);
     } else if (type === 'puffin-pipeline') {
-      const top = vizPart('viz-pipe', 'Worktree pipeline',
-        h('div', { className: 'viz-node tone-muted' }, h('span', { className: 'vn-k', textContent: '01' }), h('strong', { textContent: 'SPEC' }), h('span', { className: 'vn-s', textContent: 'Constraints & states' })),
-        h('span', { className: 'viz-arr', textContent: '→', 'aria-hidden': 'true' }),
-        h('div', { className: 'viz-node tone-sky' }, h('span', { className: 'vn-k', textContent: '02' }), h('strong', { textContent: 'WORKTREES' }), h('span', { className: 'vn-s', textContent: 'Isolated parallel branches' })),
-        h('span', { className: 'viz-arr', textContent: '→', 'aria-hidden': 'true' }),
-        h('div', { className: 'viz-node tone-sage' }, h('span', { className: 'vn-k', textContent: '04' }), h('strong', { textContent: 'APP STORE' }), h('span', { className: 'vn-s', textContent: 'iOS · WatchOS · Live' })));
-      const review = vizPart('viz-roundtable', 'Cross-model diff review',
-        h('span', { className: 'vr-k', textContent: '03 · CROSS-MODEL DIFF REVIEW' }),
-        h('div', { className: 'viz-chips' },
-          ...[['Claude', 'violet'], ['ChatGPT', 'sage'], ['Gemini', 'sky'], ['Grok', 'coral']].map(([m, tone]) =>
-            h('span', { className: 'viz-chip tone-' + tone, textContent: m }))));
-      kids.push(top, review);
+      const step = ([n, name, sub, tone]) => h('div', { className: 'viz-node tone-' + tone },
+        h('span', { className: 'vn-k', textContent: n }),
+        h('strong', { textContent: name }),
+        h('span', { className: 'vn-s', textContent: sub }));
+      const row = (layer, steps) => vizPart('viz-pipe', layer, ...steps.flatMap((s, i) =>
+        i ? [h('span', { className: 'viz-arr', textContent: '→', 'aria-hidden': 'true' }), step(s)] : [step(s)]));
+      kids.push(
+        row('Before the code', [
+          ['01', 'PLAN', 'Risky ones get a Gemini red team', 'muted'],
+          ['02', 'MY YES', 'Database, privacy, points, visuals', 'sage'],
+          ['03', 'BUILD', 'A worker, its own worktree, a PR', 'sky']]),
+        row('After the code', [
+          ['04', 'REVIEW', 'Agents comment, an agent merges', 'violet'],
+          ['05', 'NIGHTLY', 'Full test run on main', 'muted'],
+          ['06', 'MY YES', 'Every App Store release', 'sage']]),
+        vizPart('viz-off', 'The idle gate',
+          h('span', { className: 'vn-k', textContent: 'PR GATE · IDLE' }),
+          h('span', { textContent: 'Built for the old pipeline. Not wired to today’s workers.' })));
     }
 
     return panel('viz', v?.label || 'DIAGRAM', ...kids, h('small', { textContent: v?.caption || '' }));
@@ -683,7 +689,7 @@
       return el;
     });
     const galleries = (c.galleries || []).map((g, i) => {
-      const figs = g.items.map((it) => {
+      const figs = (g.items || []).map((it) => {
         const fig = h('figure', { className: 'media-fig' },
           h('div', { className: 'media-frame' },
             h('img', { src: it.src, alt: it.alt, width: it.w, height: it.h, loading: 'lazy', decoding: 'async' })),
@@ -692,7 +698,22 @@
         fig.onclick = () => { if (wide.matches) frameEl(fig); };
         return fig;
       });
-      const el = panel('gal', g.kicker, h('h4', { textContent: g.title }), h('div', { className: 'gal-grid' }, ...figs));
+      const el = panel('gal', g.kicker, h('h4', { textContent: g.title }),
+        ...(figs.length ? [h('div', { className: 'gal-grid' }, ...figs)] : []));
+      if (g.story) {
+        el.append(vizPart('viz-story', 'What happened', ...g.story.map(([k, text]) =>
+          h('div', { className: 'vst-col' }, h('span', { className: 'vn-k', textContent: k }), p(text)))));
+      }
+      if (g.months) {
+        const max = Math.max(...g.months.rows.map((r) => r[1]));
+        el.append(vizPart('viz-months', 'Changes by month',
+          h('span', { className: 'vn-k', textContent: g.months.title }),
+          ...g.months.rows.map(([m, n, versions]) => h('div', { className: 'vm-row' },
+            h('span', { textContent: m }),
+            h('div', { className: 'vc-track' }, h('i', { className: 'tone-sky', style: `width:${Math.round((n / max) * 100)}%` })),
+            h('span', { textContent: `${n} · ${versions} ${versions === 1 ? 'version' : 'versions'}` }))),
+          h('small', { textContent: g.months.note })));
+      }
       if (g.layout) el.classList.add('gal--' + g.layout);
       el.style.setProperty('--g', i);
       return el;
@@ -974,6 +995,12 @@
   const askSlot = $('.ask-slot');
   const log = $('#log');
   const starterNodes = log ? Array.from(log.children, (n) => n.cloneNode(true)) : [];
+  // The starting questions float above the box, as plain text; they go once a question is asked.
+  const startersEl = $('#starters');
+  if (log && askBox) {
+    const syncStarters = () => askBox.classList.toggle('is-asked', !!log.querySelector('.you'));
+    new MutationObserver(syncStarters).observe(log, { childList: true });
+  }
   let startersShown = false;
   let cliState = 'idle';
   let pendingHeroStatus = null;
@@ -1067,6 +1094,8 @@
   askOpen?.addEventListener('click', () => setDrawer(!drawerOpen(), true));
   // Open by default on a wide screen (the class is already on from the head, so nothing slides at load).
   paintOpener(wide.matches);
+  // After the first landing the questions rise on their quicker, reopen timing.
+  setTimeout(() => rootEl.classList.add('landed'), 4200);
 
   function finishCli(focusInput) {
     while (cliTimers.length) clearTimeout(cliTimers.pop());
@@ -1409,12 +1438,14 @@
   });
 
   // A suggested prompt asks itself; a row of /help runs its command.
-  log.addEventListener('click', (e) => {
+  const askFromList = (e) => {
     const b = e.target.closest('[data-ask], [data-run]');
     if (!b) return;
     $('#q').value = b.dataset.run || b.textContent;
     $('#ask').requestSubmit();
-  });
+  };
+  log.addEventListener('click', askFromList);
+  startersEl?.addEventListener('click', askFromList);
 
   /* ---- Slash commands ----
      Typed into the chat box. They run in the page, with no call to the API (the chat has
