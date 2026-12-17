@@ -22,7 +22,7 @@
   const deckEl = $('#deck');
   const dNav = $$('.d-nav a[data-go]');
   const mNav = $$('.m-nav a');
-  const chipNav = $$('#chips a[data-go]');
+  const chipNav = $$('#ask-nav a[data-go]');
   const desk = $('#desk');
   let idx = 0;
   let over = null;      // the open overlay element
@@ -245,6 +245,7 @@
     const b = e.target.closest('[data-go]');
     if (b) {
       e.preventDefault();
+      if (b.closest('#ask-nav') && typeof closeChat === 'function') closeChat();
       const to = b.dataset.go;
       return goTo(to === 'next' ? idx + 1 : to === 'top' ? 0 : +to, false, true);
     }
@@ -970,7 +971,10 @@
     menuTimer = setTimeout(() => { mMenu.hidden = true; }, 220);
   }
   if (burger && mMenu) {
-    burger.addEventListener('click', () => (mMenu.hidden ? openMenu() : closeMenu()));
+    burger.addEventListener('click', () => {
+      if (flat.matches) return rootEl.classList.contains('chat-open') ? closeChat() : openChat();
+      return mMenu.hidden ? openMenu() : closeMenu();
+    });
     mLogo?.addEventListener('click', (e) => {
       e.preventDefault();
       closeMenu();
@@ -1176,7 +1180,6 @@
 
   /* ---- Mobile chat sheet: pin .ask to visualViewport when expanded without
      setting body to position:fixed (which clips and breaks input focus on iOS). ---- */
-  const askToggle = $('#ask-toggle');
   function syncChatViewport() {
     if (!rootEl.classList.contains('chat-open')) return;
     const vv = window.visualViewport;
@@ -1188,14 +1191,17 @@
     rootEl.style.setProperty('--kb-closed', kbOpen ? '0' : '1');
     log.scrollTop = log.scrollHeight;
   }
+  /* The top-right button is the chat's: it is the menu on a phone, and an X while the sheet is open. */
+  function paintBurger(open) {
+    if (!burger || !flat.matches) return;
+    burger.setAttribute('aria-controls', 'ask-luke');
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Close Ask Luke' : 'Open Ask Luke');
+  }
   function openChat() {
     if (!flat.matches || rootEl.classList.contains('chat-open')) return;
     rootEl.classList.add('chat-open');
-    if (askToggle) {
-      askToggle.textContent = 'DONE';
-      askToggle.setAttribute('aria-expanded', 'true');
-      askToggle.setAttribute('aria-label', 'Close fullscreen chat');
-    }
+    paintBurger(true);
     syncChatViewport();
     requestAnimationFrame(syncChatViewport);
   }
@@ -1205,32 +1211,22 @@
     rootEl.style.removeProperty('--vv-h');
     rootEl.style.removeProperty('--vv-top');
     rootEl.style.removeProperty('--kb-closed');
-    if (askToggle) {
-      askToggle.textContent = 'EXPAND';
-      askToggle.setAttribute('aria-expanded', 'false');
-      askToggle.setAttribute('aria-label', 'Expand chat');
-    }
+    paintBurger(false);
+    if (location.hash === '#chat') history.replaceState(history.state, '', cardURL());
     $('#q').blur();
   }
+  flat.addEventListener('change', () => {
+    if (!flat.matches && burger) {
+      burger.setAttribute('aria-controls', 'm-menu');
+      burger.setAttribute('aria-expanded', 'false');
+      burger.setAttribute('aria-label', 'Open menu');
+    } else paintBurger(false);
+  });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncChatViewport);
     window.visualViewport.addEventListener('scroll', syncChatViewport);
   }
-  /* The chips strip sits right under the collapsed chat bar. */
-  function syncChipsTop() {
-    if (!askBox || !flat.matches || rootEl.classList.contains('chat-open')) return;
-    const bar = askBox.querySelector('.bar');
-    if (!bar || !bar.offsetHeight) return;
-    rootEl.style.setProperty('--chips-top', `${Math.round(bar.getBoundingClientRect().bottom)}px`);
-  }
-  addEventListener('resize', syncChipsTop, { passive: true });
-  askBox && new MutationObserver(syncChipsTop).observe(askBox, { attributes: true, attributeFilter: ['class', 'style'] });
-  if (askToggle) {
-    askToggle.addEventListener('click', () => {
-      if (rootEl.classList.contains('chat-open')) closeChat();
-      else openChat();
-    });
-  }
+  paintBurger(false);
 
   function getToken() {
     turnstile ||= new Promise((ok, no) => {

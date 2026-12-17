@@ -20,9 +20,19 @@ means that file.
 - **1rem is 10px of the 1440 x 900 design**, and the root font-size scales with the window
   at 1240px and up (floor 8.2px, then cards scroll inside themselves). Below that the same
   markup flows in one column, still in cards.
-- **Phones have no deck** (under 760px, or on their side): the sections are full-bleed, at
-  least a screen tall, on a page that scrolls, and the scroll sets the hash. The media query
-  is in both deck.css ("Phones") and deck.js (`flat`); change them together. Desktop positions are all in the one `min-width: 1240px` block.
+- **Phones are one column of boxes** (under 760px, or on their side: `max-height: 500px`).
+  The hero box (mark, words, portrait fading up out of its bottom edge), the three tiles
+  (always open, their chips resting where the desk's hover leaves them), then each section as
+  a rounded `--card` box, on a page that scrolls; the scroll sets the hash. **The chat is
+  the top-right button**: `.m-burger` opens Ask Luke as a full-screen sheet (`.ask-slot`,
+  pinned to the visual viewport by `syncChatViewport()`) and turns into an X; the sheet also
+  carries `.ask-nav`, a row of links to the sections, Writing, Bookshelf and Resume, so
+  nothing the old menu held is lost. ⚠️ One button, two jobs: under `flat` it is the chat,
+  between 760 and 1039px it still opens `#m-menu` (the section list), and tablets keep their
+  inline chat card; only phones got the stacked boxes. The media query is in both deck.css
+  ("Phones") and deck.js (`flat`); change them together. Desktop positions are all in the one
+  `min-width: 1240px` block. The older phone chrome (a chat bar pinned on top, a `.chips`
+  strip, an EXPAND toggle) is gone.
 - **The scroll drives the deck; it doesn't trigger it.** `pos` in js/deck.js is a fractional
   card number that follows the wheel or finger, `pose()` draws it (squared, so a card
   accelerates as it leaves), and it squares up to a card when the scrolling stops. Triggered
