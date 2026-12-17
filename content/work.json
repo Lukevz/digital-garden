@@ -265,26 +265,26 @@
     "decisions": [
       {
         "title": "A different model checks the builder",
-        "body": "Claude writes the code, so Gemini red-teams risky plans and changes and audits the week’s work every Sunday. It is noisy, and I haven’t measured how often it’s wrong. One catch: a tagged walk that crossed midnight was about to count twice."
+        "body": "Claude writes the code, so Gemini red-teams risky plans and changes and audits weekly. I tried a four-model panel once and kept one second opinion. How often it’s wrong isn’t measured. One catch: a tagged walk crossing midnight nearly counted twice."
       },
       {
         "title": "A test counts once it has failed",
-        "body": "All three times my automated reviewer sent work back, a new test proved nothing. In a separate sweep I had the app broken on purpose 23 times: tests caught 19, and one miss was a real gap. Worker briefs now ask for proof that a test fails."
+        "body": "All three times the gate sent work back, a new test didn’t prove the feature worked. In a separate sweep I had the app broken 23 times: tests caught 19, with one real gap. Recent briefs ask for a deliberate break as proof; it isn’t a standing rule yet."
       },
       {
         "title": "Not everything waits for me",
-        "body": "I didn’t want to be a rubber stamp: in one day, 22 of my 28 answers began “yes” or “sure”. Agents settle routine work alone. Database, privacy, points, every visual and every release wait for my yes. Those are written rules, not locks."
+        "body": "I didn’t want to be a rubber stamp: in one day, 22 of my 28 answers began “yes” or “sure”. Agents settle routine work alone. Database, privacy, points, every visual and every release wait for my yes. The cost: a rule only holds if agents follow it."
       }
     ],
     "metric": "15 releases",
     "outcomes": [
       "Free on the App Store since August 26: 15 versions and 339 merged changes in under four months.",
       "Caught before release: a database change with passing tests that would have blocked account deletion.",
-      "Missed: the nightly backup failed for 19 nights before anyone noticed. Alerts went in that week.",
-      "Stalled: the weekly AI allowance ran out and every scheduled Claude job failed for three days.",
-      "Still small: 14 accounts active in a week at last count (Dec 2), family and test accounts included."
+      "Missed: the backup failed 19 nights unnoticed. The health check built since was red on 84% of passes.",
+      "Stalled: my flat-rate plan hit its weekly limit and 73 scheduled agent runs failed over three days.",
+      "Still small: 14 accounts active in a week at last count (Dec 2), mine, family and test accounts included."
     ],
-    "hind": "I built a locked-down pipeline with an independent gate, used it for four days, then moved to full-access workers the gate can’t see. 74 changes merged without it by Dec 16, and reconnecting it is still open. Next time I attach checks to the work, not the pipeline.",
+    "hind": "I built a locked-down pipeline with an independent gate, used it for four days, then moved to full-access workers the gate can’t see. From Dec 8 to 16, 72 merged changes never got its verdict, and reconnecting it is still open. Next time I attach checks to the work, not the pipeline.",
     "galleries": [
       {
         "kicker": "01 / THE APP",
@@ -349,11 +349,11 @@
         "story": [
           [
             "WHAT THE BUILDER DELIVERED",
-            "A database change for a new groups feature, with all 21 server tests passing. It was already on the staging copy."
+            "A database change for a new social feature, with all 21 server tests passing. It was already on the staging copy."
           ],
           [
             "WHAT A SECOND REVIEW FOUND",
-            "Anyone who had ever created a group couldn’t delete their account. One rule cleared a field on deletion and another refused the change. The tests never deleted a user."
+            "Anyone who had ever created something with it couldn’t delete their account. One rule cleared a field on deletion and another refused the change. The tests never deleted a user."
           ],
           [
             "WHAT CHANGED",
