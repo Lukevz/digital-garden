@@ -283,6 +283,78 @@
       "About 10 users as of November",
       "Gave me firsthand intuition for where coding agents silently drift in production"
     ],
-    "hind": "With no human reading every line, the bottleneck moves from generation to verification. Building Puffin’ gave me firsthand intuition for where agents silently drift."
+    "hind": "With no human reading every line, the bottleneck moves from generation to verification. Building Puffin’ gave me firsthand intuition for where agents silently drift.",
+    "galleries": [
+      {
+        "kicker": "01 / THE APP",
+        "title": "A walking companion, not a dashboard",
+        "layout": "phones",
+        "items": [
+          {
+            "src": "/images/puffin/feed.webp",
+            "alt": "Puffin’ Feed with friends’ stories and challenge standings",
+            "w": 900,
+            "h": 1957,
+            "caption": "The Feed leads with friends’ stories and where each challenge stands."
+          },
+          {
+            "src": "/images/puffin/challenge-standings.webp",
+            "alt": "August 100K challenge standings in Puffin’",
+            "w": 900,
+            "h": 1957,
+            "caption": "Each challenge lays its standings out as a race, with points up for grabs."
+          },
+          {
+            "src": "/images/puffin/style-puffin.webp",
+            "alt": "Styling a Puffin’ character in the app",
+            "w": 900,
+            "h": 1957,
+            "caption": "Every member has their own Puffin’ to color and dress."
+          }
+        ]
+      },
+      {
+        "kicker": "02 / CREWS & STORIES",
+        "title": "Cheering each other on",
+        "layout": "phones",
+        "items": [
+          {
+            "src": "/images/puffin/story.webp",
+            "alt": "A friend’s run shared as a story in Puffin’",
+            "w": 900,
+            "h": 1957,
+            "caption": "A workout becomes a story, with the friend’s Puffin’ in the scene."
+          },
+          {
+            "src": "/images/puffin/story-reactions.webp",
+            "alt": "Reactions and private replies to a Puffin’ story",
+            "w": 900,
+            "h": 1957,
+            "caption": "Friends react with a sticker or a reply only you can see."
+          },
+          {
+            "src": "/images/puffin/week-closeout.webp",
+            "alt": "Final standings card for a finished week",
+            "w": 900,
+            "h": 1957,
+            "caption": "Weekly challenges close out with final standings in the Feed."
+          }
+        ]
+      },
+      {
+        "kicker": "03 / THE PIPELINE",
+        "title": "The agents, as an office",
+        "layout": "wide",
+        "items": [
+          {
+            "src": "/images/puffin/agent-office.webp",
+            "alt": "Agent office view showing each coding agent at its desk",
+            "w": 1800,
+            "h": 1390,
+            "caption": "A live view of which agent is working, asleep or stuck, and what is waiting on me (shown in demo mode)."
+          }
+        ]
+      }
+    ]
   }
 }

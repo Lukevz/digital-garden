@@ -59,6 +59,10 @@
       float lit = max(abs(dot(n, vec2(cos(a), sin(a)))), 0.);
       c += pow(t, 5.) * (.025 + .16 * lit * lit) * vec3(.93, .95, 1.);
     } else c = light(px / R.y);
+    // The dot grid lives in the light itself: it shows only where the colour is strongest.
+    vec2 cell = fract(px / (R.y / 37.5)) - .5;
+    float dotm = smoothstep(.085, .045, length(cell));
+    c *= 1. + dotm * smoothstep(.03, .14, max(c.r, max(c.g, c.b))) * 1.7;
     float grain = (hash(gl_FragCoord.xy) - .5) / 160.;
     // Night: additive light on black (screen). Morning/Afternoon: tinted shafts on white (multiply).
     vec3 outc = L > .5 ? clamp(vec3(1.) - c * 1.15, .64, 1.) + grain * .6 : c + grain;

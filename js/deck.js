@@ -205,11 +205,13 @@
 
   wide.addEventListener('change', () => {
     if (wide.matches) {
+      rootEl.classList.add('drawer-open');
+      paintOpener(true);
       window.scrollTo(0, 0);
       paint();
       syncLightPos();
     } else {
-      if (typeof setCliCollapsed === 'function') setCliCollapsed(false);
+      if (typeof setDrawer === 'function') setDrawer(false);
       paint();
       if (idx) cards[idx].scrollIntoView({ behavior: 'instant' });
     }
@@ -252,16 +254,13 @@
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
       if (e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (wide.matches && drawerOpen()) { setDrawer(false); return; }
         if (location.hash === '#chat') route(); else location.hash = '#chat';
         return;
       }
       if ((e.key === '\\' || e.code === 'Backslash') && wide.matches) {
         e.preventDefault();
-        if (typeof setCliCollapsed === 'function' && askBox) {
-          const next = !askBox.classList.contains('is-collapsed');
-          setCliCollapsed(next);
-          if (!next) $('#q')?.focus({ preventScroll: true });
-        }
+        if (typeof setDrawer === 'function') setDrawer(!drawerOpen(), true);
         return;
       }
     }
@@ -279,6 +278,7 @@
       }
       return;
     }
+    if (e.key === 'Escape' && wide.matches && typeof drawerOpen === 'function' && drawerOpen()) { setDrawer(false); return; }
     if (e.target.closest('input')) { if (e.key === 'Escape') e.target.blur(); return; }
   });
 
@@ -693,6 +693,7 @@
         return fig;
       });
       const el = panel('gal', g.kicker, h('h4', { textContent: g.title }), h('div', { className: 'gal-grid' }, ...figs));
+      if (g.layout) el.classList.add('gal--' + g.layout);
       el.style.setProperty('--g', i);
       return el;
     });
@@ -733,6 +734,7 @@
       else { latestTile.target = '_blank'; latestTile.rel = 'noopener'; }
       $('.tile-meta', latestTile).textContent = `LATEST POST · ${x.date}`;
       $('.tile-name', latestTile).textContent = x.title;
+      if (x.blurb) $('.tile-desc', latestTile).textContent = x.blurb;
       const yr = $('.fl--wide code', latestTile);
       if (yr && x.isoDate) yr.textContent = x.isoDate.slice(0, 4);
     }).catch(() => {});
@@ -867,7 +869,7 @@
       subNav = false;
       hide();
       if (key === 'chat') {
-        if (wide.matches && typeof setCliCollapsed === 'function') setCliCollapsed(false);
+        if (wide.matches && typeof setDrawer === 'function') setDrawer(true);
         if (!wide.matches) goTo(0, true, !first);
         if (typeof finishCli === 'function') finishCli(false);
         if (flat.matches && typeof openChat === 'function') openChat();
@@ -968,20 +970,12 @@
   const heroSpec = $('.hero-main .spec');
   const specDimW = $('#spec-dim-w');
   const specDimH = $('#spec-dim-h');
-  const heroTextNodes = [$('.intro .kicker'), $('.intro h1'), $('.intro .lede')].filter(Boolean);
-  const heroSnapshots = heroTextNodes.map((el) => Array.from(el.childNodes, (n) => n.cloneNode(true)));
   const askBox = $('#ask-luke');
   const askSlot = $('.ask-slot');
-  const askTitle = $('#ask-title');
-  const cliBoot = $('#cli-boot');
-  const cliTyped = $('#cli-typed');
-  const cliCaret = $('#cli-caret');
-  const cliStatus = $('#cli-status');
   const log = $('#log');
   const starterNodes = log ? Array.from(log.children, (n) => n.cloneNode(true)) : [];
   let startersShown = false;
   let cliState = 'idle';
-  let autoTyped = false;
   let pendingHeroStatus = null;
   const cliTimers = [];
   const heroTimers = [];
@@ -999,16 +993,8 @@
     }
   });
 
-  function restoreHeroText() {
-    heroTextNodes.forEach((el, i) => {
-      el.replaceChildren(...heroSnapshots[i].map((n) => n.cloneNode(true)));
-    });
-    heroCard?.classList.remove('is-streaming', 'is-typing-h1');
-  }
-
   function settleHeroBuild(markLaunched) {
     while (heroTimers.length) clearTimeout(heroTimers.pop());
-    restoreHeroText();
     if (heroCard) {
       if (markLaunched) heroCard.classList.add('is-launched');
       heroCard.classList.remove('is-spec-fade');
@@ -1021,46 +1007,6 @@
     }
   }
 
-  function buildStreamTokens(el, snapshotNodes) {
-    el.textContent = '';
-    const tokens = [];
-    const appendPart = (parent, srcNodes, hostLink) => {
-      for (const src of srcNodes) {
-        if (src.nodeType === 3) {
-          const text = src.nodeValue || '';
-          for (const part of text.match(/([^ \t\r\n]+|[ \t\r\n]+)/g) || []) {
-            if (/^[ \t\r\n]+$/.test(part)) {
-              parent.append(document.createTextNode(part));
-            } else {
-              const sp = h('span', { className: 'st-tok', textContent: part });
-              parent.append(sp);
-              tokens.push([sp, hostLink]);
-            }
-          }
-        } else if (src.nodeType === 1) {
-          if (src.classList?.contains('link-fav')) {
-            parent.append(src.cloneNode(true));
-            continue;
-          }
-          if (src.tagName.toLowerCase() === 'svg') {
-            const copy = src.cloneNode(true);
-            copy.classList.add('st-tok');
-            parent.append(copy);
-            tokens.push([copy, hostLink]);
-            continue;
-          }
-          const copy = src.cloneNode(false);
-          const host = src.tagName === 'A' || src.classList?.contains('hl');
-          if (host) copy.classList.add('st-tok');
-          parent.append(copy);
-          appendPart(copy, Array.from(src.childNodes), host ? copy : hostLink);
-        }
-      }
-    };
-    appendPart(el, snapshotNodes, null);
-    return tokens;
-  }
-
   function runHeroBuild(statusEl, onDone) {
     while (heroTimers.length) clearTimeout(heroTimers.pop());
     pendingHeroStatus = statusEl || pendingHeroStatus;
@@ -1071,7 +1017,7 @@
     }
     heroCard.classList.remove('is-spec-fade', 'is-spec-done', 'is-launched');
     void heroCard.offsetWidth;
-    heroCard.classList.add('is-launched', 'is-streaming', 'is-typing-h1');
+    heroCard.classList.add('is-launched');
 
     if (heroMain) {
       const r = heroMain.getBoundingClientRect();
@@ -1081,35 +1027,8 @@
       }
     }
 
-    const caret = h('span', { className: 'stream-caret', ariaHidden: 'true' });
-    const plans = [
-      { el: heroTextNodes[0], snap: heroSnapshots[0], start: 220, step: 80 },
-      { el: heroTextNodes[1], snap: heroSnapshots[1], start: 480, step: 78, after: () => heroCard?.classList.remove('is-typing-h1') },
-      { el: heroTextNodes[2], snap: heroSnapshots[2], start: 1720, step: 46 },
-    ].filter((p) => p.el && p.snap);
-
-    let endAt = 2900;
-    for (const p of plans) {
-      const tokens = buildStreamTokens(p.el, p.snap);
-      tokens.forEach(([tok, hostLink], ti) => {
-        const at = p.start + ti * p.step;
-        endAt = Math.max(endAt, at);
-        heroTimers.push(setTimeout(() => {
-          if (hostLink) hostLink.classList.add('is-on');
-          tok.classList.add('is-on');
-          tok.after(caret);
-        }, at));
-      });
-      if (p.after) {
-        const doneAt = p.start + tokens.length * p.step + 20;
-        endAt = Math.max(endAt, doneAt);
-        heroTimers.push(setTimeout(p.after, doneAt));
-      }
-    }
-
+    // The hero is simply there; this only paces the draughtsman's marks and the chat suggestions.
     heroTimers.push(setTimeout(() => {
-      caret.remove();
-      restoreHeroText();
       heroCard?.classList.add('is-spec-fade');
       if (pendingHeroStatus) {
         setBanner(pendingHeroStatus, 'ok', '', 'check');
@@ -1118,102 +1037,49 @@
       }
       botFace('happy', 1400);
       onDone?.();
-    }, endAt + 120));
+    }, 3020));
   }
 
   const cliCollapse = $('#cli-collapse');
-  const cliExpand = $('#cli-expand');
+  const askOpen = $('#ask-open');
+  const rootEl = document.documentElement;
 
-  function setCliCollapsed(on) {
-    if (!askBox || !deckEl) return;
-    const collapsed = !!(on && wide.matches);
-    if (collapsed && cliState !== 'ready') finishCli(false);
-    deckEl.classList.toggle('is-cli-collapsed', collapsed);
-    askBox.classList.toggle('is-collapsed', collapsed);
-    if (cliExpand) cliExpand.hidden = !collapsed;
+  // The chat is a drawer under the site (wide only): opening pushes the whole site aside.
+  const drawerOpen = () => rootEl.classList.contains('drawer-open');
+  function paintOpener(open) {
+    if (!askOpen) return;
+    askOpen.setAttribute('aria-expanded', String(open));
+  }
+  function setDrawer(on, focus) {
+    if (!askBox) return;
+    const open = !!(on && wide.matches);
+    if (open && cliState !== 'ready') finishCli(false);
+    rootEl.classList.toggle('drawer-open', open);
+    paintOpener(open);
+    if (open && focus) $('#q')?.focus({ preventScroll: true });
+    if (!open && askBox.contains(document.activeElement)) (askOpen || document.body).focus?.({ preventScroll: true });
   }
 
   cliCollapse?.addEventListener('click', (e) => {
     e.stopPropagation();
-    setCliCollapsed(true);
+    setDrawer(false);
   });
-  cliExpand?.addEventListener('click', () => {
-    setCliCollapsed(false);
-    $('#q')?.focus({ preventScroll: true });
-  });
+  askOpen?.addEventListener('click', () => setDrawer(!drawerOpen(), true));
+  // Open by default on a wide screen (the class is already on from the head, so nothing slides at load).
+  paintOpener(wide.matches);
 
   function finishCli(focusInput) {
     while (cliTimers.length) clearTimeout(cliTimers.pop());
     if (!askBox) return;
-    if (autoTyped) {
-      const inp = $('#q');
-      if (inp) inp.value = '';
-      autoTyped = false;
-    }
     settleHeroBuild(true);
     if (log && !log.children.length) appendStarters();
     else startersShown = true;
-    if (cliState === 'ready') {
-      if (focusInput) $('#q').focus({ preventScroll: true });
-      return;
-    }
     cliState = 'ready';
-    askBox.classList.remove('is-booting', 'is-compact', 'is-launching');
-    askBox.style.removeProperty('height');
-    if (askTitle) askTitle.textContent = '$ lvz cli';
-    if (cliBoot) cliBoot.hidden = true;
     if (focusInput) $('#q').focus({ preventScroll: true });
   }
 
-  function typeLaunchHero() {
-    if (!askBox || cliState !== 'expanding') return;
-    if (idx !== 0) return finishCli(false);
-    cliState = 'typing-cmd';
-    askBox.classList.remove('is-launching');
-    askBox.style.removeProperty('height');
-    const inp = $('#q');
-    const cmd = 'launch hero';
-    if (!inp) return finishCli(false);
-    autoTyped = true;
-    for (let i = 1; i <= cmd.length; i++) {
-      cliTimers.push(setTimeout(() => { inp.value = cmd.slice(0, i); }, i * 52));
-    }
-    cliTimers.push(setTimeout(() => {
-      autoTyped = false;
-      inp.value = '';
-      const cmdEl = h('p', { className: 'you', textContent: 'launch hero' });
-      log.append(cmdEl);
-      const statusEl = attachReact(cmdEl, 'load', '');
-      log.scrollTop = log.scrollHeight;
-      cliState = 'building';
-      runHeroBuild(statusEl, () => { cliState = 'ready'; });
-    }, cmd.length * 52 + 240));
-  }
-
-  function expandCli() {
-    if (!askBox || cliState !== 'booting') return;
-    cliState = 'expanding';
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 10;
-    const endH = wide.matches && askSlot ? askSlot.clientHeight : Math.round(52 * rem);
-    askBox.style.height = askBox.offsetHeight + 'px';
-    askBox.offsetHeight;
-    askBox.classList.remove('is-booting', 'is-compact');
-    askBox.classList.add('is-launching');
-    if (askTitle) askTitle.textContent = '$ lvz cli';
-    if (cliBoot) cliBoot.hidden = true;
-    askBox.style.height = endH + 'px';
-    let done = false;
-    const next = () => {
-      if (done) return;
-      done = true;
-      askBox.removeEventListener('transitionend', onEnd);
-      typeLaunchHero();
-    };
-    const onEnd = (e) => { if (e.propertyName === 'height') next(); };
-    askBox.addEventListener('transitionend', onEnd);
-    cliTimers.push(setTimeout(next, 700));
-  }
-
+  // The chat is ready from the first frame. At landing the hero builds itself in beside
+  // it, and the suggestions arrive when that is done; touching the box skips to the end.
   function startCli() {
     if (!askBox) return;
     if (restoreChat()) {
@@ -1224,30 +1090,12 @@
       finishCli(location.hash === '#chat');
       return;
     }
-    cliState = 'booting';
+    cliState = 'building';
     startersShown = false;
     log?.replaceChildren();
-    askBox.classList.add('is-compact', 'is-booting');
-    if (askTitle) askTitle.textContent = '~ — zsh';
-    if (cliTyped) cliTyped.textContent = '';
-    if (cliStatus) { cliStatus.hidden = true; cliStatus.textContent = ''; }
-    if (cliCaret) cliCaret.hidden = false;
-
-    const steps = [
-      [440, () => { if (cliTyped) cliTyped.textContent = 'l'; }],
-      [570, () => { if (cliTyped) cliTyped.textContent = 'lv'; }],
-      [700, () => { if (cliTyped) cliTyped.textContent = 'lvz'; }],
-      [960, () => {
-        if (cliCaret) cliCaret.hidden = true;
-        if (cliStatus) {
-          cliStatus.textContent = '> launching lvz cli...';
-          cliStatus.hidden = false;
-        }
-        if (askTitle) askTitle.textContent = '$ lvz cli';
-      }],
-      [1340, expandCli],
-    ];
-    for (const [ms, fn] of steps) cliTimers.push(setTimeout(fn, ms));
+    cliTimers.push(setTimeout(() => {
+      runHeroBuild(null, () => { cliState = 'ready'; appendStarters(); });
+    }, 300));
     askBox.addEventListener('pointerdown', () => {
       if (cliState !== 'ready') finishCli(true);
     }, { once: true });
@@ -1300,7 +1148,6 @@
   /* ---- Mobile chat sheet: pin .ask to visualViewport when expanded without
      setting body to position:fixed (which clips and breaks input focus on iOS). ---- */
   const askToggle = $('#ask-toggle');
-  const rootEl = document.documentElement;
   function syncChatViewport() {
     if (!rootEl.classList.contains('chat-open')) return;
     const vv = window.visualViewport;
@@ -1340,8 +1187,7 @@
     window.visualViewport.addEventListener('resize', syncChatViewport);
     window.visualViewport.addEventListener('scroll', syncChatViewport);
   }
-  /* The chips strip sits right under the collapsed chat bar, whose height shifts
-     while the boot animation runs. */
+  /* The chips strip sits right under the collapsed chat bar. */
   function syncChipsTop() {
     if (!askBox || !flat.matches || rootEl.classList.contains('chat-open')) return;
     const bar = askBox.querySelector('.bar');
@@ -1349,7 +1195,6 @@
     rootEl.style.setProperty('--chips-top', `${Math.round(bar.getBoundingClientRect().bottom)}px`);
   }
   addEventListener('resize', syncChipsTop, { passive: true });
-  cliBoot?.addEventListener('transitionend', syncChipsTop);
   askBox && new MutationObserver(syncChipsTop).observe(askBox, { attributes: true, attributeFilter: ['class', 'style'] });
   if (askToggle) {
     askToggle.addEventListener('click', () => {
@@ -1904,20 +1749,6 @@
     closeSlash();
     if (go) $('#ask').requestSubmit();
   }
-  const slashBtn = $('#slash-btn');
-  slashBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); });
-  slashBtn?.addEventListener('click', () => {
-    if (!slash.hidden) {
-      if (q$.value === '/') q$.value = '';
-      closeSlash();
-      q$.focus();
-      return;
-    }
-    if (!q$.value.startsWith('/')) q$.value = '/';
-    pick = 0;
-    paintSlash();
-    q$.focus();
-  });
   q$.addEventListener('focus', () => { if (flat.matches) rootEl.classList.add('chat-focused'); });
   q$.addEventListener('input', () => { pick = 0; paintSlash(); });
   q$.addEventListener('focus', prepass, { once: true });
@@ -2072,9 +1903,7 @@
   });
 
   /* ---- Location kicker: hold-to-hover decodes to Atlanta's coordinates ---- */
-  // runHeroBuild() rebuilds the kicker's children a few seconds after load,
-  // detaching any span grabbed at boot — so resolve the label from the DOM
-  // on every touch instead of holding a reference to it.
+  // Resolve the label from the DOM on every touch instead of holding a reference to it.
   const locLabel = $('#loc-label');
   if (locLabel) {
     const LOC_TEXT = locLabel.textContent;

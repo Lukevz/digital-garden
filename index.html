@@ -17,6 +17,7 @@
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
   <script>
     document.documentElement.classList.add('js');
+    if (matchMedia('(min-width: 1240px)').matches) document.documentElement.classList.add('drawer-open');
     window.deckTheme = (function () {
       var META_COLORS = { morning: '#FAFAFA', afternoon: '#FAFAFA', night: '#000000' };
       var COLOR_SCHEME = { morning: 'light', afternoon: 'light', night: 'dark' };
@@ -127,13 +128,9 @@
             </div>
           </div>
           <div class="ask-slot">
-            <div class="ask glass is-compact" id="ask-luke">
-              <div class="bar"><button type="button" class="cli-collapse" id="cli-collapse" aria-label="Collapse sidebar" title="Collapse sidebar (⌘\)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.25 2.5v11"/><path d="M11 6.25L9.25 8 11 9.75"/></svg></button><span id="ask-title">~ — zsh</span><div class="badge" tabindex="0">EXPERIMENTAL<span class="tip" role="tooltip">This is an experimental, locally run AI chat built from my own notes. Answers might occasionally be wrong, so it’s mostly here for fun and&nbsp;exploration.</span></div><button type="button" class="ask-toggle" id="ask-toggle" aria-expanded="false">EXPAND</button></div>
-              <button type="button" class="cli-rail" id="cli-expand" aria-label="Expand sidebar" title="Expand sidebar (⌘\)" hidden><span class="cli-rail-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.25 2.5v11"/><path d="M9.5 6.25L11.25 8 9.5 9.75"/></svg></span><span class="cli-rail-lbl">$ LVZ CLI</span><kbd>⌘\</kbd></button>
-              <div class="cli-boot" id="cli-boot" aria-hidden="true">
-                <p class="cli-cmd"><span class="cli-ps">~ %</span><span class="cli-typed" id="cli-typed"></span><i class="ai-caret" id="cli-caret"></i></p>
-                <p class="cli-status" id="cli-status" hidden></p>
-              </div>
+            <button type="button" class="ask-rail" id="ask-open" aria-label="Expand sidebar" aria-controls="ask-luke" aria-expanded="false" title="Expand sidebar (⌘K)"><span class="ask-rail-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M9.75 2.5v11"/><path class="chev" d="M6.75 6.25L5 8 6.75 9.75"/></svg></span><span class="ask-rail-lbl">ASK LUKE</span><kbd>⌘K</kbd></button>
+            <div class="ask glass" id="ask-luke">
+              <div class="bar"><span id="ask-title">Ask Luke</span><div class="badge" tabindex="0">EXPERIMENTAL<span class="tip" role="tooltip">This is an experimental, locally run AI chat built from my own notes. Answers might occasionally be wrong, so it’s mostly here for fun and&nbsp;exploration.</span></div><button type="button" class="cli-collapse" id="cli-collapse" aria-label="Collapse sidebar" title="Collapse sidebar (Esc)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M9.75 2.5v11"/><path class="chev" d="M5 6.25L6.75 8 5 9.75"/></svg></button><button type="button" class="ask-toggle" id="ask-toggle" aria-expanded="false">EXPAND</button></div>
               <div class="ask-head"><p class="md-h">Ask Luke<span class="sys">A fully local, private AI version of me, answering from my own&nbsp;notes.</span></p></div>
               <div class="log" id="log" role="log" aria-live="polite" tabindex="0" aria-label="Conversation">
                 <p class="help-h">Try asking:</p>
@@ -141,7 +138,7 @@
                 <p class="try"><button type="button" data-ask>How do you use AI in design work?</button></p>
                 <p class="try"><button type="button" data-ask>What is Puffin?</button></p>
               </div>
-              <form id="ask"><ul class="slash" id="slash" role="listbox" aria-label="Commands" hidden></ul><button type="button" class="slash-btn" id="slash-btn" aria-label="Slash commands" title="Commands (/)">/</button><input id="q" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="slash" aria-expanded="false" maxlength="1000" placeholder="ask about my work, or /help" aria-label="Your question"><kbd>⌘K</kbd><button type="submit" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button></form>
+              <form id="ask"><ul class="slash" id="slash" role="listbox" aria-label="Commands" hidden></ul><input id="q" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="slash" aria-expanded="false" maxlength="1000" placeholder="Ask about my work" aria-label="Your question"><kbd>⌘K</kbd><button type="submit" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button></form>
             </div>
           </div>
           <div class="hero-tiles">
@@ -160,7 +157,8 @@
             <a class="tile tile--writing" href="#writing">
               <span class="tile-band" aria-hidden="true"><i class="fl" style="--x:9%;--b:3.4rem;--r:-8deg;--d:0ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 13h6"/><path d="M9 17h6"/></svg></i><i class="fl" style="--x:36%;--b:5.4rem;--r:6deg;--d:80ms"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.828 2.828 0 1 0-4-4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg></i><i class="fl fl--wide" style="--x:62%;--b:3.2rem;--r:-5deg;--d:160ms"><code>2025</code></i></span><span class="tile-body">
               <span class="tile-meta">LATEST POST · HEY WORLD</span>
-              <span class="tile-title"><span class="tile-name">2025 Year in Review</span><span class="tile-go" aria-hidden="true">→</span></span></span>
+              <span class="tile-title"><span class="tile-name">2025 Year in Review</span><span class="tile-go" aria-hidden="true">→</span></span>
+              <span class="tile-desc">A look back at 2025 as a year of reinvention, under the theme Remaking&nbsp;Possible.</span></span>
             </a>
           </div>
         </div></div>
