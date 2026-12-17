@@ -693,6 +693,7 @@
         return fig;
       });
       const el = panel('gal', g.kicker, h('h4', { textContent: g.title }), h('div', { className: 'gal-grid' }, ...figs));
+      if (g.layout) el.classList.add('gal--' + g.layout);
       el.style.setProperty('--g', i);
       return el;
     });

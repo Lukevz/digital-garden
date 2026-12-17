@@ -589,6 +589,10 @@ html.chat-open .m-head,html.chat-open .m-menu{display:none}
 .media-frame{padding:1rem;background:var(--media-bg);border:1px solid var(--line);border-radius:var(--edge-r);box-shadow:var(--shadow-card),inset 0 1px 0 var(--panel-inset);overflow:hidden}
 .media-frame img{display:block;width:100%;height:auto;border-radius:calc(var(--edge-r) - 2px)}
 .media-fig figcaption{font:400 1.15rem/1.45 var(--code);color:var(--dim)}
+.gal--phones .gal-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:759px){
+  .gal--phones .gal-grid{grid-template-columns:minmax(0,28rem);justify-content:center}
+}
 /* The case study's nav (js/deck.js, "The sidebar"). Narrow: the pages as a bar along the
    bottom. On the desk: a Figma-style sidebar of Pages and Layers (below). */
 .steps{position:absolute;inset:auto 0 0;height:6.4rem;display:flex;align-items:center;padding:0 1.6rem;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line);background:var(--steps-mob-bg);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
@@ -1042,6 +1046,11 @@ html.chat-open .m-head,html.chat-open .m-menu{display:none}
   .gal[style*="--g: 1"] .media-fig:last-child{grid-column:1/-1}
   .gal[style*="--g: 1"] .media-frame img{max-height:20rem}
   .gal[style*="--g: 1"] .media-fig:last-child .media-frame img{max-height:26rem}
+  /* Phone screenshots sit three across; a lone wide one gets the height. */
+  .world .gal.gal--phones .gal-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .world .gal.gal--phones .media-fig:last-child{grid-column:auto}
+  .world .gal.gal--phones .media-fig .media-frame img{max-height:50rem}
+  .world .gal.gal--wide .media-fig .media-frame img{max-height:58rem}
 }
 
 @media (prefers-reduced-motion:reduce){
