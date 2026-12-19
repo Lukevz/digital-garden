@@ -41,7 +41,6 @@
     arrow: '<path d="M7 17L17 7"/><path d="M9 7h8v8"/>',
     alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4.5"/><circle cx="12" cy="16" r=".8" fill="currentColor" stroke="none"/>',
     spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5V21.5"/>',
     coffee: '<path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 9.5h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M7 4v2M11 4v2"/>',
     user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/>',
@@ -1492,7 +1491,6 @@
     ['/whoami', 'who is on the other end'],
     ...Object.entries(VIEWS).map(([c, [what]]) => [c, what]),
     ...Object.entries(OVERLAYS).map(([c, [what]]) => [c, what]),
-    ['/theme', 'morning, afternoon, night, or auto'],
     ['/reading', 'the last book I finished'],
     ['/clear', 'clear the screen'],
   ];
@@ -1517,7 +1515,7 @@
       ...Object.keys(VIEWS).map((c) => pillBtn(c, c)),
       ...Object.keys(OVERLAYS).map((c) => pillBtn(c, c)),
     ];
-    const toolPills = ['/whoami', '/theme', '/reading', '/clear'].map((c) => pillBtn(c, c));
+    const toolPills = ['/whoami', '/reading', '/clear'].map((c) => pillBtn(c, c));
     const promptPills = Object.keys(PROMPTS).map((c) => pillBtn(c, c));
     const extraWrap = h('div', { className: 'w-pills', hidden: !all }, ...EXTRAS.map(([c]) => pillBtn(c, c)));
     const toggle = all ? null : h('button', {
@@ -1559,44 +1557,6 @@
         pillBtn('Resume →', '/resume'),
         pillBtn('Contact →', '/contact'),
       ),
-    ));
-  }
-
-  function themeCmd(arg) {
-    const t = window.deckTheme;
-    if (!t) return statusBanner('warn', 'Theme controller unavailable.', 'alert');
-    const a = arg.trim().toLowerCase();
-    const valid = ['morning', 'afternoon', 'night', 'auto'];
-    if (a && !valid.includes(a)) {
-      return react('warn', `unknown: ${a}`, 'alert');
-    }
-    if (a) {
-      const next = t.set(a);
-      react('ok', a === 'auto' ? `${next} (auto)` : next, 'check');
-      botFace('happy', 1400);
-      return;
-    }
-    const meta = h('div', { className: 'w-meta' });
-    const pills = valid.map((mode) => {
-      const b = h('button', { type: 'button', className: 'w-pill', textContent: mode });
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        t.set(mode);
-        sync();
-        botFace('happy', 1200);
-      });
-      return [mode, b];
-    });
-    const sync = () => {
-      const active = t.forced ? t.current : 'auto';
-      meta.textContent = `${t.current} · ${t.forced ? 'manual' : `auto · Atlanta ${t.atlantaTime()}`}`;
-      pills.forEach(([m, b]) => b.classList.toggle('is-active', m === active));
-    };
-    sync();
-    appendW(h('div', { className: 'w-card' },
-      h('div', { className: 'w-head' }, wIcon('sun'), h('span', { textContent: 'Theme & lighting' })),
-      meta,
-      h('div', { className: 'w-pills' }, ...pills.map(([, b]) => b)),
     ));
   }
 
@@ -1723,7 +1683,6 @@
     switch (cmd) {
       case '/help': help(arg === '--all' || arg === '-a'); break;
       case '/whoami': whoami(); break;
-      case '/theme': themeCmd(arg); break;
       case '/reading': await reading(); break;
       case '/bolt': await bolt(arg === 'pet'); break;
       case '/coffee': await coffee(); break;

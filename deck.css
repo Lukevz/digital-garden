@@ -211,7 +211,7 @@ html.drawer-open .ask-rail-ic .chev,html:not(.drawer-open) .cli-collapse .chev{t
 .hero-top{display:flex;align-items:center;justify-content:flex-start;gap:2.2rem;margin-bottom:3.6rem}
 .hero-avatar{width:10.4rem;height:10.4rem;flex:none;border-radius:50%;object-fit:cover;object-position:50% 44%;border:1px solid var(--line-hi)}
 .mono-mark{display:block;width:clamp(10rem,24vw,13.6rem);height:auto;margin:0;color:var(--hi);opacity:.94}
-.mono-mark .mono-stroke{stroke:var(--mono-stroke);stroke-width:9}
+.mono-mark .mono-stroke{stroke:var(--mono-stroke);stroke-width:13}
 @keyframes etch-l{from{transform:translateY(-1360px)}to{transform:translateY(-300px)}}
 @keyframes etch-line{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes land{from{opacity:0;transform:translateY(-1.8rem)}to{opacity:1;transform:none}}

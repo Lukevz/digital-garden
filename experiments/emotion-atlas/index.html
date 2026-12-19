@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atlas of Feeling — an emotion word wheel</title>
+  <meta name="description" content="Click a core emotion and watch it open into feelings and the words that range from mild to intense. Built on Plutchik, Ekman and Willcox.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0e13">
+  <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/experiments/emotion-atlas/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <a class="back-link" href="/garden/">← Digital Garden</a>
+      <h1>Atlas of Feeling</h1>
+      <p>Click an emotion. Find the exact word.</p>
+    </div>
+    <div class="search">
+      <svg class="mag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="q" type="search" placeholder="Search a word — try “sinister”" autocomplete="off" spellcheck="false"
+             aria-label="Search for a feeling word" role="combobox" aria-expanded="false"
+             aria-controls="results" aria-autocomplete="list">
+      <ul id="results" role="listbox" hidden></ul>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Emotion wheel">
+      <svg id="wheel" viewBox="0 0 800 800" role="group" aria-label="Wheel of emotions. Choose a core emotion, then a feeling."></svg>
+    </section>
+
+    <section class="side" aria-label="Words for the selected emotion">
+      <nav class="pills" id="pills" aria-label="Core emotions"></nav>
+      <div id="panel"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built on Robert Plutchik’s wheel of emotions (1980), Paul Ekman’s basic emotions, Gloria Willcox’s Feelings Wheel (1982) and the adaptive-emotion view used in Emotion-Focused Therapy. A tool for vocabulary and reflection — not a diagnostic, and not a substitute for professional support.</p>
+  </footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/experiments/emotion-atlas/data.js"></script>
+  <script src="/experiments/emotion-atlas/words.js"></script>
+  <script src="/experiments/emotion-atlas/app.js"></script>
+</body>
+</html>

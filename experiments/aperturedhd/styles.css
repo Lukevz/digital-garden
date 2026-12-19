@@ -1,10 +1,27 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap');
 
 :root {
-  color-scheme: light;
-  --paper: #f4f2ed;
-  --ink: #171714;
-  --muted: #77736b;
+  color-scheme: dark;
+  --paper: #0f0f10;
+  --ink: #eceae4;
+  --dek: #c7c3ba;
+  --muted: #9a968d;
+  --glow: rgba(255, 255, 255, 0.055);
+  --hairline: rgba(236, 234, 228, 0.14);
+  --hairline-soft: rgba(236, 234, 228, 0.08);
+  --hairline-faint: rgba(236, 234, 228, 0.06);
+  --bar-bg: rgba(15, 15, 16, 0.78);
+  --tab-active-bg: rgba(236, 234, 228, 0.10);
+  --blur-tint: rgba(15, 15, 16, 0.18);
+  --grip-bg: rgba(28, 28, 30, 0.78);
+  --grip-bg-hover: rgba(42, 42, 46, 0.94);
+  --grip-border: rgba(236, 234, 228, 0.18);
+  --grip-bar: rgba(236, 234, 228, 0.56);
+  --dial-bg: rgba(24, 24, 26, 0.88);
+  --dial-border: rgba(236, 234, 228, 0.24);
+  --dial-highlight: rgba(255, 255, 255, 0.14);
+  --dial-shadow: rgba(0, 0, 0, 0.42);
+  --dial-tick: rgba(236, 234, 228, 0.38);
   --focus-height: 38vh;
   --focus-center: 40vh;
   --feather: 96px;
@@ -23,7 +40,7 @@ body {
   margin: 0;
   color: var(--ink);
   background:
-    radial-gradient(circle at 20% 0%, rgba(255, 255, 255, 0.82), transparent 34rem),
+    radial-gradient(circle at 20% 0%, var(--glow), transparent 34rem),
     var(--paper);
   font-family: "DM Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -43,7 +60,7 @@ body {
   width: min(100% - 48px, 1160px);
   margin: 0 auto;
   padding: 28px 0;
-  border-bottom: 1px solid rgba(23, 23, 20, 0.13);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .site-header p,
@@ -106,7 +123,7 @@ h1 {
 
 .dek {
   margin-bottom: 72px;
-  color: #494740;
+  color: var(--dek);
   font-family: "Instrument Serif", Georgia, serif;
   font-size: clamp(26px, 4vw, 36px);
   line-height: 1.18;
@@ -159,8 +176,8 @@ blockquote + .sample-attribution {
   top: 0;
   z-index: 15;
   width: 100%;
-  background: rgba(244, 242, 237, 0.72);
-  border-bottom: 1px solid rgba(23, 23, 20, 0.06);
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--hairline-soft);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
@@ -202,7 +219,7 @@ blockquote + .sample-attribution {
 }
 
 .sample-tab.is-active {
-  background: rgba(23, 23, 20, 0.06);
+  background: var(--tab-active-bg);
   color: var(--ink);
 }
 
@@ -227,7 +244,7 @@ blockquote + .sample-attribution {
   position: absolute;
   left: 0;
   width: 100%;
-  background: rgba(244, 242, 237, 0.08);
+  background: var(--blur-tint);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   will-change: height, top;
@@ -254,8 +271,8 @@ blockquote + .sample-attribution {
   width: 100%;
   height: var(--focus-height);
   transform: translateY(-50%);
-  border-top: 1px solid rgba(23, 23, 20, 0.035);
-  border-bottom: 1px solid rgba(23, 23, 20, 0.035);
+  border-top: 1px solid var(--hairline-faint);
+  border-bottom: 1px solid var(--hairline-faint);
   transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1), top 160ms ease-out;
 }
 
@@ -274,8 +291,8 @@ blockquote + .sample-attribution {
   transform: translateY(-50%);
   border-radius: 14px;
   outline: none;
-  background: rgba(244, 242, 237, 0.72);
-  box-shadow: inset 0 0 0 1px rgba(23, 23, 20, 0.11);
+  background: var(--grip-bg);
+  box-shadow: inset 0 0 0 1px var(--grip-border);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   cursor: ns-resize;
@@ -287,12 +304,12 @@ blockquote + .sample-attribution {
 .focus-grip span {
   width: 16px;
   height: 2px;
-  background: rgba(23, 23, 20, 0.48);
+  background: var(--grip-bar);
 }
 
 .focus-grip:hover,
 .focus-grip.is-dragging {
-  background: rgba(244, 242, 237, 0.94);
+  background: var(--grip-bg-hover);
 }
 
 .focus-grip:focus-visible {
@@ -342,14 +359,14 @@ body.has-adjusted .dial-hint {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border: 1px solid rgba(23, 23, 20, 0.24);
+  border: 1px solid var(--dial-border);
   border-right: 0;
   border-radius: 208px 0 0 208px;
   outline: none;
-  background: rgba(244, 242, 237, 0.88);
+  background: var(--dial-bg);
   box-shadow:
-    inset 1px 0 0 rgba(255, 255, 255, 0.8),
-    -4px 0 24px rgba(23, 23, 20, 0.055);
+    inset 1px 0 0 var(--dial-highlight),
+    -4px 0 24px var(--dial-shadow);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   cursor: ns-resize;
@@ -361,7 +378,7 @@ body.has-adjusted .dial-hint {
   box-shadow:
     inset 0 0 0 2px var(--paper),
     inset 0 0 0 4px var(--ink),
-    -4px 0 24px rgba(23, 23, 20, 0.07);
+    -4px 0 24px var(--dial-shadow);
 }
 
 .dial::after {
@@ -390,7 +407,7 @@ body.has-adjusted .dial-hint {
   left: 0;
   width: 13px;
   height: 1px;
-  background: rgba(23, 23, 20, 0.38);
+  background: var(--dial-tick);
   transform-origin: 100px 50%;
 }
 
