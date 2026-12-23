@@ -12,9 +12,9 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const wide = matchMedia('(min-width: 1240px)');
-  // Phones get the fullscreen chat sheet; under 1040px uses the hamburger drawer.
-  const flat = matchMedia('(max-width: 759px), (max-width: 1239px) and (max-height: 500px)');
-  const hasDrawer = matchMedia('(max-width: 1039px), (max-width: 1239px) and (max-height: 500px)');
+  // Below 1240px uses the stacked bento layout with the fullscreen chat/nav sheet.
+  const flat = matchMedia('(max-width: 1239px)');
+  const hasDrawer = matchMedia('(max-width: 1239px)');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const cards = $$('.card');
   const keys = cards.map((c) => c.dataset.card);
@@ -194,7 +194,7 @@
   const spy = new IntersectionObserver((seen) => {
     if (wide.matches || over || document.documentElement.classList.contains('chat-open') || document.documentElement.classList.contains('menu-open')) return;
     const hit = seen.find((s) => s.isIntersecting);
-    if (!hit || /^#(work\/|writing|bookshelf|resume)/.test(location.hash)) return;
+    if (!hit || /^#(work\/|writing|bookshelf|gear|garden|resume)/.test(location.hash)) return;
     const next = cards.indexOf(hit.target);
     if (next === 0 && location.hash === '#chat') return;
     idx = next;
@@ -245,8 +245,10 @@
     if (b) {
       e.preventDefault();
       if (b.closest('#ask-nav') && typeof closeChat === 'function') closeChat();
+      const wasOver = !!over;
+      if (wasOver) { subNav = false; hide(); }
       const to = b.dataset.go;
-      return goTo(to === 'next' ? idx + 1 : to === 'top' ? 0 : +to, false, true);
+      return goTo(to === 'next' ? idx + 1 : to === 'top' ? 0 : +to, false, !wasOver);
     }
   });
 
@@ -296,7 +298,7 @@
     if (over === el) return;
     if (over) hide();
     const r = from && from.isConnected && from.getBoundingClientRect();
-    const morph = el.id === 'case' && r && r.width > 0 && r.height > 0;
+    const morph = !wide.matches && el.id === 'case' && r && r.width > 0 && r.height > 0;
     clearTimeout(el.hideTimer);
     el.hidden = false;
     beforeOn?.();
@@ -316,8 +318,11 @@
     el.classList.add('on');
     el.opener = from;
     over = el;
-    desk.inert = true;
-    document.documentElement.classList.add('locked');
+    // Keep the persistent header strip and side chat drawer interactive on wide screens.
+    if (!wide.matches) {
+      desk.inert = true;
+      document.documentElement.classList.add('locked');
+    }
     el.focus({ preventScroll: true });
   }
 
@@ -764,6 +769,25 @@
   let books;
   const getBooks = () => (books ||= load('/content/more/bookshelf.json')
     .catch((e) => { books = null; throw e; }));
+  let gear;
+  const getGear = () => (gear ||= load('/content/more/gear.json')
+    .catch((e) => { gear = null; throw e; }));
+
+  function showGear(list) {
+    const host = $('#gear-list');
+    if (!host) return;
+    if (!list || !list.length) {
+      host.replaceChildren(p('Gear list unavailable right now.'));
+      return;
+    }
+    $('#gear-sub').textContent = `${list.length} pieces of hardware and tools I use day to day.`;
+    host.replaceChildren(...list.map((g) => h('div', { className: 'gear-card' },
+      h('div', { className: 'gear-thumb' },
+        ...(g.img ? [h('img', { src: g.img, alt: g.name, loading: 'lazy' })] : [])),
+      h('h3', { textContent: g.name }),
+      ...(g.detail ? [p(g.detail)] : []))));
+    $('#gear-scroll').scrollTop = 0;
+  }
 
   function groupBooksByYear(list) {
     const dated = list.filter((b) => b.read).sort((a, b) => b.read.localeCompare(a.read));
@@ -884,7 +908,11 @@
     if (typeof closeMenu === 'function') closeMenu();
     const hash = location.hash;
     const [key, slug] = hash.slice(1).split('/');
-    const overlay = (key === 'work' && slug) || key === 'writing' || key === 'bookshelf' || key === 'resume';
+    const overlay = (key === 'work' && slug) || key === 'writing' || key === 'bookshelf' || key === 'gear' || key === 'garden' || key === 'resume';
+    $$('.hero-links a').forEach((a) => {
+      if (a.getAttribute('href') === '#' + key) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
     if (!overlay) {
       pushed = false;
       subNav = false;
@@ -918,6 +946,14 @@
       if (location.hash !== hash) return;
       showBookshelf(list);
       show($('#bookshelf'));
+    } else if (key === 'gear') {
+      const list = await getGear().catch(() => null);
+      if (location.hash !== hash) return;
+      showGear(list);
+      show($('#gear'));
+    } else if (key === 'garden') {
+      $('#garden-scroll').scrollTop = 0;
+      show($('#garden'));
     } else {
       const list = await getPosts().catch(() => null);
       if (location.hash !== hash) return;
@@ -998,10 +1034,26 @@
   const askSlot = $('.ask-slot');
   const log = $('#log');
   const starterNodes = log ? Array.from(log.children, (n) => n.cloneNode(true)) : [];
-  // The starting questions float above the box, as plain text; they go once a question is asked.
+  // Before the first question the lockup is big and centred, with the starting questions under
+  // it; asking one folds it into the header (.is-asked), and Bolt glides between the two.
   const startersEl = $('#starters');
   if (log && askBox) {
-    const syncStarters = () => askBox.classList.toggle('is-asked', !!log.querySelector('.you'));
+    // Not on load: a restored conversation simply arrives in the header.
+    let painted = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => { painted = true; }));
+    const syncStarters = () => {
+      const asked = !!log.querySelector('.you');
+      if (asked === askBox.classList.contains('is-asked')) return;
+      const mark = askBox.querySelector('.ask-head .bolt');
+      const from = mark?.getBoundingClientRect();
+      askBox.classList.toggle('is-asked', asked);
+      const to = mark?.getBoundingClientRect();
+      if (!painted || still.matches || !from?.width || !to?.width) return;
+      mark.animate([
+        { transformOrigin: '0 0', transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.width / to.width})` },
+        { transformOrigin: '0 0', transform: 'none' },
+      ], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+    };
     new MutationObserver(syncStarters).observe(log, { childList: true });
   }
   let startersShown = false;
@@ -1371,7 +1423,7 @@
 
   /* ---- Bolt Jr: the chat's mascot (deck.css, "Bolt Jr") ----
      A 16 x 10 sprite, drawn as SVG rects so it needs no font. It stays big in the
-     header (.ask-head), top-left like a CLI's welcome banner, and its visor acts
+     lockup (.ask-head), big until the first question and small after, and its visor acts
      out what the chat is doing. Rows 4 to 7 are the visor: VISOR holds a face per state. */
 
   const BOLT_INK = { w: 'var(--bolt-w)', s: 'var(--bolt-s)', d: 'var(--bolt-d)', k: 'var(--bolt-k)', E: 'var(--bolt-eye)', A: 'var(--v-blue)', R: 'var(--v-red)' };
@@ -1465,6 +1517,8 @@
   const OVERLAYS = {
     '/writing': ['essays & notes', '#writing'],
     '/bookshelf': ['books read & favorites', '#bookshelf'],
+    '/gear': ['hardware & daily setup', '#gear'],
+    '/garden': ['interactive experiments & tools', '#garden'],
     '/resume': ['the 2026 CV', '#resume'],
   };
 
@@ -1888,71 +1942,94 @@
     log.scrollTop = log.scrollHeight;
   });
 
-  /* ---- Location kicker: hold-to-hover decodes to Atlanta's coordinates ---- */
+  /* ---- Location kicker: hover smoothly encrypts/decrypts to Atlanta's coordinates ---- */
   // Resolve the label from the DOM on every touch instead of holding a reference to it.
   const locLabel = $('#loc-label');
   if (locLabel) {
     const LOC_TEXT = locLabel.textContent;
     const LOC_FINAL = '33.7490° N, 84.3880° W';
-    const POOL = '0123456789.°NWSE';
+    const POOL = '#%&*+/<>=?@[]^~0123456789ABCDEF';
     const live = () => $('#loc-label');
+    const DUR = 1650;
+    const CHURN_MS = 52;
     let hoverTimer = 0;
-    let decodeTimer = 0;
-    let lockTimer = 0;
-    const stop = () => {
-      clearTimeout(hoverTimer);
-      clearInterval(decodeTimer);
-      clearTimeout(lockTimer);
-      const el = live();
-      if (!el) return;
-      el.classList.remove('is-encoding', 'is-locked');
-      el.textContent = LOC_TEXT;
-    };
-    const decode = () => {
-      if (still.matches || !live()) return;
-      clearTimeout(lockTimer);
+    let rafId = 0;
+    let targetNow = LOC_TEXT;
+    const randGlyph = () => POOL[(Math.random() * POOL.length) | 0];
+    const animateTo = (target) => {
+      const startEl = live();
+      if (!startEl) return;
+      if (still.matches) {
+        startEl.classList.remove('is-encoding');
+        startEl.classList.toggle('is-locked', target === LOC_FINAL);
+        startEl.textContent = target;
+        targetNow = target;
+        return;
+      }
+      if (targetNow === target && (rafId || startEl.textContent === target)) return;
+      cancelAnimationFrame(rafId);
+      targetNow = target;
+      const fromText = startEl.textContent;
+      const fromLen = fromText.length;
+      const toLen = target.length;
+      const maxLen = Math.max(fromLen, toLen);
       const t0 = performance.now();
-      const DUR = 3600;
-      decodeTimer = setInterval(() => {
+      let lastChurn = 0;
+      const glyphs = Array.from({ length: maxLen }, (_, i) => fromText[i] || randGlyph());
+      // Shuffled per-character thresholds so the cipher cracks smoothly out of order.
+      const lockAt = Array.from({ length: toLen }, () => 0.24 + Math.random() * 0.68);
+      startEl.classList.remove('is-locked');
+      startEl.classList.add('is-encoding');
+      const step = (now) => {
         const el = live();
-        if (!el) { clearInterval(decodeTimer); return; }
-        const t = Math.min(1, (performance.now() - t0) / DUR);
-        // Smootherstep: the lock-in creeps in from both ends instead of
-        // sweeping at a constant clip.
+        if (!el) return;
+        const t = Math.min(1, (now - t0) / DUR);
+        // Smootherstep ease-in-out for a calm, continuous feel.
         const eased = t * t * t * (t * (t * 6 - 15) + 10);
-        // Characters lock in from the left as the scramble settles. The
-        // thresholds stop short of 1 so the last characters settle before
-        // the final tick rather than snapping on it.
-        el.textContent = Array.from(LOC_FINAL, (ch, i) => {
-          if (ch === ' ' || ch === ',') return ch;
-          const at = (i + 1) / (LOC_FINAL.length + 3);
-          return eased >= at ? ch : POOL[(Math.random() * POOL.length) | 0];
-        }).join('');
-        el.classList.add('is-encoding');
-        if (t >= 1) {
-          clearInterval(decodeTimer);
-          el.textContent = LOC_FINAL;
-          el.classList.remove('is-encoding');
-          el.classList.add('is-locked');
-          lockTimer = setTimeout(stop, 4000);
+        const len = Math.round(fromLen + (toLen - fromLen) * eased);
+        if (now - lastChurn >= CHURN_MS) {
+          lastChurn = now;
+          for (let i = 0; i < maxLen; i++) glyphs[i] = randGlyph();
         }
-      }, 60);
+        let out = '';
+        for (let i = 0; i < len; i++) {
+          const ch = target[i];
+          if (ch === undefined) {
+            out += glyphs[i];
+          } else if (ch === ' ' || ch === ',') {
+            out += ch;
+          } else {
+            out += eased >= lockAt[i] ? ch : glyphs[i];
+          }
+        }
+        el.textContent = out;
+        if (t < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          rafId = 0;
+          el.textContent = target;
+          el.classList.remove('is-encoding');
+          el.classList.toggle('is-locked', target === LOC_FINAL);
+        }
+      };
+      rafId = requestAnimationFrame(step);
     };
     const locKicker = locLabel.closest('.kicker--loc');
     locKicker.addEventListener('pointerenter', (e) => {
-      if (e.pointerType !== 'mouse' || still.matches) return;
+      if (e.pointerType !== 'mouse') return;
       clearTimeout(hoverTimer);
-      hoverTimer = setTimeout(decode, 1000);
+      hoverTimer = setTimeout(() => animateTo(LOC_FINAL), 90);
     });
-    locKicker.addEventListener('pointerleave', () => {
+    locKicker.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
       clearTimeout(hoverTimer);
-      if (!live()?.classList.contains('is-locked')) stop();
+      animateTo(LOC_TEXT);
     });
-    // Touch has no hover, so a tap decodes right away.
+    // Touch has no hover, so a tap toggles between city and coordinates smoothly.
     locKicker.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || still.matches) return;
+      if (e.pointerType === 'mouse') return;
       clearTimeout(hoverTimer);
-      decode();
+      animateTo(targetNow === LOC_FINAL ? LOC_TEXT : LOC_FINAL);
     });
   }
 

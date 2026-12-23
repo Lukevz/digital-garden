@@ -9,7 +9,7 @@
   function applyTheme(theme) {
     const next = theme === 'light' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
-    if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#F4F3EF' : '#0A0A0B');
+    if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#FAFAFA' : '#000000');
     if (label) label.textContent = next.toUpperCase();
     if (toggle) {
       toggle.setAttribute('aria-pressed', String(next === 'light'));

@@ -85,9 +85,12 @@ means that file.
   `COMMANDS` + prompts over the box (arrows, Enter runs, Tab completes, Escape closes only it). Output lines are `.o-line` (`.out` is the outcome card).
   ⚠️ The log's JetBrains Mono subset has ↑↓→↗ and ─│└├ but no ♥ › …
 - **Bolt Jr** is the chat's mascot (js/deck.js and deck.css, "Bolt Jr"): a 16 × 10 pixel robot
-  head drawn as SVG rects (no font, so no glyph subset), ONE element that stays big and fixed
-  in `.ask-head`, top-left beside the "Ask Luke" title (a CLI's welcome banner, like Claude
-  Code's), outside the scrolling log. It used to hop into the gutter of whichever line was
+  head drawn as SVG rects (no font, so no glyph subset), ONE element in `.ask-head`, outside the
+  scrolling log. Before the first question the lockup (Bolt, "Ask Luke", the description) is
+  centred and big with the three suggestions as buttons under it; `.ask.is-asked` (a `.you` line
+  in the log) folds it into a small header, Bolt gliding there, and `/clear` brings it back.
+  `.ask` is a size container (`ask`), so a short panel (phone keyboard up) gets a smaller lockup.
+  Picked from "Chat hero lockup iterations" (B, centre stage). It used to hop into the gutter of whichever line was
   talking; the log has no line numbers any more either. The WAIT is a second, small Bolt Jr
   (`.bolt--sm`) inline before "Thinking" in the reply line, showing `think` then `search`
   ("Searching my notes"); the big one stays `idle` meanwhile. Its visor is the state: `idle`, `think` (until the first token), `search` (a bar sweeps the

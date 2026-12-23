@@ -30,21 +30,22 @@
   float band(float u, float at, float w){ float d = (u - at) / w; return exp(-d * d); }
   vec3 light(vec2 p){
     p.x += .8 - .5 * R.x / R.y;
-    float ang = G + .16 * drift(.012, 0.);
+    float ang = G + .22 * drift(.032, 0.);
     float ca = cos(ang), sa = sin(ang);
     float u = p.x * ca - p.y * sa, v = p.x * sa + p.y * ca;
-    float big = noise(vec2(u * 1.5 + T * .05, v * 1.1 - T * .07)) - .5;
-    float small = noise(vec2(u * 5. - T * .09, v * 2.2 + T * .12)) - .5;
-    u += big * .2 + small * .035;
-    float s = sin(T * .13) * .03, down = mix(1., .2, smoothstep(.2, 1.7, v));
-    float d1 = .12 * drift(.015, 7.), d2 = .1 * drift(.019, 13.), d3 = .1 * drift(.013, 19.);
-    float g1 = 1. + .6 * drift(.021, 23.), g2 = 1. + .7 * drift(.017, 29.), g3 = 1. + .8 * drift(.023, 31.);
-    vec3 c = A * (.20 * g1 * band(u, .56 + s + d1, .075) + .10 * g2 * band(u, .80 - s + d2, .06) + .06 * g3 * band(u, .33 - s + d3, .06)) * down;
-    c += W * .10 * band(u, -.66 - s - d3, .07) + M * .045 * g3 * band(u, -.50 + s + d2, .08);
-    c += N * .09 * g2 * band(u, .93 + s - d1, .09) * down;
-    c += A * .05 * band(u, -.2 + s * 2., .07);
-    float ripple = 1. - abs(2. * noise(vec2(u * 9. + T * .1, v * 3.2 - T * .16)) - 1.);
-    return c * (.72 + .5 * ripple * ripple);
+    float big = noise(vec2(u * 1.4 + T * .12, v * 1.05 - T * .15)) - .5;
+    float small = noise(vec2(u * 4.8 - T * .20, v * 2.4 + T * .24)) - .5;
+    u += big * .26 + small * .055;
+    float s = sin(T * .30) * .055 + sin(T * .16) * .025, down = mix(1., .22, smoothstep(.2, 1.7, v));
+    float d1 = .17 * drift(.042, 7.), d2 = .15 * drift(.052, 13.), d3 = .13 * drift(.036, 19.);
+    float g1 = 1. + .65 * drift(.048, 23.), g2 = 1. + .72 * drift(.042, 29.), g3 = 1. + .8 * drift(.055, 31.);
+    vec3 c = A * (.21 * g1 * band(u, .56 + s + d1, .085) + .11 * g2 * band(u, .80 - s + d2, .07) + .07 * g3 * band(u, .33 - s + d3, .065)) * down;
+    c += W * .12 * band(u, -.66 - s - d3, .08) + M * .05 * g3 * band(u, -.50 + s + d2, .09);
+    c += N * .10 * g2 * band(u, .93 + s - d1, .10) * down;
+    c += A * .06 * band(u, -.2 + s * 2., .08);
+    float ripple = 1. - abs(2. * noise(vec2(u * 8.5 + T * .25, v * 3.4 - T * .34)) - 1.);
+    float dapple = noise(vec2(u * 3.4 - T * .14, v * 2.6 + T * .12));
+    return c * (.64 + .62 * ripple * ripple) * (.80 + .38 * dapple);
   }
   float box(vec2 p){ vec2 q = abs(p - C.xy) - C.zw + Q; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - Q; }
   void main(){
@@ -59,13 +60,12 @@
       float lit = max(abs(dot(n, vec2(cos(a), sin(a)))), 0.);
       c += pow(t, 5.) * (.025 + .16 * lit * lit) * vec3(.93, .95, 1.);
     } else c = light(px / R.y);
-    // The dot grid lives in the light itself: it shows only where the colour is strongest.
-    vec2 cell = fract(px / (R.y / 37.5)) - .5;
-    float dotm = smoothstep(.085, .045, length(cell));
-    c *= 1. + dotm * smoothstep(.03, .14, max(c.r, max(c.g, c.b))) * 1.7;
-    float grain = (hash(gl_FragCoord.xy) - .5) / 160.;
-    // Night: additive light on black (screen). Morning/Afternoon: tinted shafts on white (multiply).
-    vec3 outc = L > .5 ? clamp(vec3(1.) - c * 1.15, .64, 1.) + grain * .6 : c + grain;
+    // Fine monochrome film noise (no blotchy mid-scale grunge).
+    float lum = max(c.r, max(c.g, c.b));
+    float grain = (hash(gl_FragCoord.xy) - .5) / 56.;
+    float grainAmt = .35 + 1.35 * smoothstep(.0, .35, lum);
+    // Night: neutral light on a dark backdrop (screen). Morning/Afternoon: tinted shafts on white (multiply).
+    vec3 outc = L > .5 ? clamp(vec3(1.) - c * 1.15, .64, 1.) + grain * .35 : c * 1.44 + grain * grainAmt;
     gl_FragColor = vec4(outc, 1.);
   }`;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
@@ -93,7 +93,7 @@
     afternoon: ['#c8923e', '#b8863b', '#a87c44', '#c49a52', '#9e7b4f', '#b58b48', '#ad8446'],
   };
   const MODE = {
-    night: { light: 0, angle: 0.698, wash: [0.95, 1, 1] },
+    night: { light: 0, angle: 0.698, wash: [1.0, 0.97, 0.92] },
     morning: { light: 1, angle: 0.56, wash: [0.16, 0.08, 0.02] },
     afternoon: { light: 1, angle: 0.86, wash: [0.02, 0.12, 0.28] },
   };
@@ -123,10 +123,10 @@
   const deckAt = (lab, p) => { const i = Math.max(0, Math.min(6, Math.floor(p))); return mixLab(lab, i, Math.min(6, i + 1), Math.min(1, Math.max(0, p - i))); };
   const roundAt = (lab, p) => { const i = ((Math.floor(p) % 7) + 7) % 7; return mixLab(lab, i, (i + 1) % 7, p - Math.floor(p)); };
 
-  // Night: push chroma up and scale brightest channel to 1 for additive screen light.
+  // Night: keep chroma restrained so it reads as neutral light glancing off a matte wall.
   function asLight([, a, b], amt, turn = 0) {
     const ct = Math.cos(turn), st = Math.sin(turn);
-    const rgb = toRgb([0.8, 2.4 * (a * ct - b * st), 2.4 * (a * st + b * ct)]);
+    const rgb = toRgb([0.84, 0.85 * (a * ct - b * st), 0.85 * (a * st + b * ct)]);
     const peak = Math.max(...rgb) || 1;
     return rgb.map((c) => 1 + (c / peak - 1) * amt);
   }
@@ -163,11 +163,11 @@
       gl.uniform3fv(U.M, asWash(roundAt(lab, ph[2] + round), gain * 0.9));
       gl.uniform3fv(U.N, asWash(roundAt(lab, ph[3] + 3.5 - round * 0.8), gain * 0.9));
     } else {
-      // The main colour's hue sways ±0.2 rad over about two minutes.
-      gl.uniform3fv(U.A, asLight(top, 0.8, 0.2 * Math.sin(sec * 0.05 + ph[0])));
-      // The side bands go round the palette, a colour every minute or so, never in step.
-      gl.uniform3fv(U.M, asLight(roundAt(lab, ph[2] + round), 0.9));
-      gl.uniform3fv(U.N, asLight(roundAt(lab, ph[3] + 3.5 - round * 0.8), 0.9));
+      // Subtle hue breathing around neutral warm/cool light.
+      gl.uniform3fv(U.A, asLight(top, 0.28, 0.28 * Math.sin(sec * 0.12 + ph[0])));
+      // Side bands drift softly through muted wall-light tints.
+      gl.uniform3fv(U.M, asLight(roundAt(lab, ph[2] + round * 1.9), 0.34));
+      gl.uniform3fv(U.N, asLight(roundAt(lab, ph[3] + 3.5 - round * 1.6), 0.34));
     }
   }
 
@@ -189,10 +189,8 @@
     colour(sec);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  // An overlay (a case study, the writing, the resume) covers the whole desk: no
-  // point lighting what nobody can see.
-  const covered = () => !!document.querySelector('.over.on');
-  function tick(t) { raf = requestAnimationFrame(tick); if (t - last < 30 || covered()) return; last = t; draw(t); }
+  // Keep the ambient wall light alive behind the persistent header and rounded subpage panes.
+  function tick(t) { raf = requestAnimationFrame(tick); if (t - last < 30) return; last = t; draw(t); }
   let dark = false;   // the chat's /lights off: the still CSS beams instead
   const run = () => { cancelAnimationFrame(raf); if (!still.matches && !dark) raf = requestAnimationFrame(tick); };
   // Reduced motion draws one still frame, so it is drawn again when the card or theme changes.
