@@ -46,7 +46,8 @@
   --bolt-w:#EDEDED; --bolt-s:#A0A0A0; --bolt-d:#525252; --bolt-k:#000000; --bolt-eye:#63C174;
   --beam-a:255,255,255; --beam-b:150,135,255; --beam-c:110,215,185;
   --display:'Allo','Space Grotesk',sans-serif; --text:'Allo','Space Grotesk',system-ui,sans-serif;
-  --code:'Paper Mono',ui-monospace,monospace; --label:'Paper Mono',ui-monospace,monospace;
+  /* The site is set in one sans, labels and code included. Only the chat keeps the mono (.ask-slot, below). */
+  --code:var(--text); --label:var(--text);
   --edge-r:.8rem; --term-r:.8rem;
   --bento-r:1.6rem; --dot:rgba(255,255,255,.3);
   --hl-ink:#FFFFFF;
@@ -206,6 +207,7 @@ html.drawer-open .ask-rail-ic .chev,html:not(.drawer-open) .cli-collapse .chev{t
 }
 .cli-collapse:hover,.cli-collapse:focus-visible{border-color:var(--line-hi);color:var(--ink);background:var(--panel)}
 .cli-rail{display:none}
+.ask-slot{--code:'Paper Mono',ui-monospace,monospace;--label:'Paper Mono',ui-monospace,monospace}
 .ask-nav{display:none}
 /* Dot grid gradient framing the edges and top of the AI chat (moved off the main WebGL light). */
 .ask-slot::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(circle,var(--ask-dot-c) 1px,transparent 1.4px) 0 0/2.2rem 2.2rem,var(--ask-dot-glow);-webkit-mask-image:linear-gradient(to bottom,#000 0%,rgba(0,0,0,.6) 14%,transparent 38%),linear-gradient(to top,rgba(0,0,0,.7) 0%,transparent 26%);-webkit-mask-composite:source-over;mask-image:linear-gradient(to bottom,#000 0%,rgba(0,0,0,.6) 14%,transparent 38%),linear-gradient(to top,rgba(0,0,0,.7) 0%,transparent 26%);mask-composite:add}
@@ -292,7 +294,9 @@ h1::after{content:'';display:block;width:6.4rem;height:1px;margin:2.6rem 0;backg
 .lede{max-width:60rem;font-size:2.1rem;color:var(--body);text-wrap:pretty}
 .lede a{color:var(--hi);text-decoration:underline;text-underline-offset:.35rem;text-decoration-thickness:1px;text-decoration-color:var(--accent-ring);transition:color .2s,text-decoration-color .2s}
 .lede a:hover{color:var(--v-blue);text-decoration-color:var(--v-blue)}
-.lede a.has-fav{display:inline-flex;align-items:center;gap:.36em;text-decoration:none}
+/* Baseline, not centre: a centred flex link takes its baseline from the icon's bottom edge, which lifts the name off the line. */
+.lede a.has-fav{display:inline-flex;align-items:baseline;gap:.36em;text-decoration:none}
+.lede a.has-fav>.link-fav{align-self:center}
 .lede a.has-fav>span{text-decoration:underline;text-underline-offset:.35rem;text-decoration-thickness:1px;text-decoration-color:var(--accent-ring);transition:text-decoration-color .2s}
 .lede a.has-fav:hover>span{text-decoration-color:var(--v-blue)}
 .link-fav{flex:none;width:.9em;height:.9em;border-radius:.35rem;display:block}
@@ -949,18 +953,18 @@ html.chat-open .m-head,html.chat-open .m-menu{display:none}
   .section-title{margin:-1.4rem 0 3.6rem;font-size:3.8rem;line-height:1.15}
 
   /* Single-screen workspace: persistent top strip, main body pane (sections & subpages), right chat drawer */
-  .desk{--hero-pad:clamp(3rem,4.5vh,5.2rem);--bar-h:3.6rem;--bar-gap:clamp(1.4rem,2vh,2rem);--drawer-w:clamp(38rem,30vw,47rem);--drawer-ease:cubic-bezier(.32,.72,0,1);--push-r:2.8rem;--rail-w:4.4rem;--push:var(--rail-w)}
+  .desk{--hero-pad:clamp(3.6rem,6vmin,7.2rem);--bar-h:3.6rem;--bar-gap:clamp(2rem,3vh,3.2rem);--drawer-w:clamp(38rem,30vw,47rem);--drawer-ease:cubic-bezier(.32,.72,0,1);--push-r:2.8rem;--rail-w:4.4rem;--push:var(--rail-w)}
   .hero-bar{position:fixed;z-index:320;top:var(--hero-pad);left:var(--hero-pad);right:calc(var(--push) + var(--hero-pad));height:var(--bar-h);padding:0 .4rem;gap:clamp(1.8rem,2.4vw,3rem);background:none;border:0;transition:right .65s var(--drawer-ease)}
   .hero-brand .mono-mark{width:clamp(6.2rem,5vw,7.4rem)}
   .hero-links{margin-left:auto;font-size:1.18rem;gap:clamp(1.6rem,2.2vw,2.6rem)}
   .hero-bar .kicker--loc{font-size:1.18rem;letter-spacing:.15em;margin-left:0}
-  .deck{--hero-gap:clamp(1.6rem,2vw,2.8rem);
+  .deck{--hero-gap:clamp(1.6rem,1.5vw,2.2rem);
     height:100vh;height:100dvh;padding:calc(var(--hero-pad) + var(--bar-h) + var(--bar-gap)) var(--hero-pad) var(--hero-pad);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:var(--hero-gap);align-items:stretch;
     margin-right:var(--push);transition:margin-right .65s var(--drawer-ease)}
   .card--hero,.card--hero>.card-in,.card--hero>.card-in>.card-scroll,.card--hero>.card-in>.card-scroll>.stage{display:contents}
   /* ---- The chat is a drawer under the site: no container. The site (light, ground, cards) is pushed aside to uncover it. ---- */
   html.drawer-open .desk{--push:var(--drawer-w)}
-  .ask-slot{position:fixed;top:0;right:0;bottom:0;z-index:-3;width:var(--drawer-w);margin:0;display:block;box-sizing:border-box;padding:var(--hero-pad) 3.2rem var(--hero-pad) 4rem;background:var(--ask-bg)}
+  .ask-slot{position:fixed;top:0;right:0;bottom:0;z-index:-3;width:calc(var(--drawer-w) + var(--push-r));margin:0;display:block;box-sizing:border-box;padding:var(--hero-pad) 4rem var(--hero-pad) calc(4.4rem + var(--push-r));background:var(--ask-bg)}
   .card--hero .ask{animation:none;position:relative;z-index:1;width:100%;height:100%;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;opacity:0;transform:translateX(5.6rem);visibility:hidden;transition:opacity .2s ease,transform .5s var(--drawer-ease),visibility 0s linear .65s}
   html.drawer-open .card--hero .ask{opacity:1;transform:none;visibility:visible;transition:opacity .5s ease .1s,transform .7s var(--drawer-ease),visibility 0s}
   .ask .rim{display:none}
@@ -968,16 +972,17 @@ html.chat-open .m-head,html.chat-open .m-menu{display:none}
   .desk::before{content:'';position:fixed;top:0;bottom:0;left:0;right:var(--push);z-index:-2;pointer-events:none;background:var(--ground);border-radius:0 var(--push-r) var(--push-r) 0;box-shadow:0 0 0 1px var(--line);transition:right .65s var(--drawer-ease)}
   .light{z-index:-1;clip-path:inset(0 var(--push) 0 0 round 0 var(--push-r) var(--push-r) 0);transition:clip-path .65s var(--drawer-ease)}
   .desk>.deck{z-index:auto}
-  .ask-rail{position:absolute;top:0;right:0;bottom:0;z-index:2;width:var(--rail-w);display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-sizing:border-box;padding:calc(var(--hero-pad) - .4rem) 0;border:0;background:transparent;color:var(--soft);cursor:pointer;transition:color .2s,background-color .2s,opacity .25s ease .3s}
+  .ask-rail{position:absolute;top:0;right:0;bottom:0;z-index:2;width:var(--rail-w);display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-sizing:border-box;padding:var(--hero-pad) 0 calc(var(--hero-pad) - .4rem);border:0;background:transparent;color:var(--soft);cursor:pointer;transition:color .2s,background-color .2s,opacity .25s ease .3s}
   .ask-rail:hover{color:var(--hi);background:var(--tint-bg)}
   .ask-rail:focus-visible{outline:2px solid var(--v-blue);outline-offset:-2px}
-  .ask-rail-ic{display:grid;place-items:center;color:var(--v-blue)}
+  /* The expand icon and the drawer's collapse button both take the header's height, so they centre on the nav's line. */
+  .ask-rail-ic{display:grid;place-items:center;height:var(--bar-h);color:var(--v-blue)}
   .ask-rail-lbl{writing-mode:vertical-rl;rotate:180deg;font:700 1.15rem/1 var(--label);letter-spacing:.22em}
   .ask-rail kbd{font:700 1.05rem/1 var(--label);letter-spacing:.08em;color:var(--dim)}
   html.drawer-open .ask-rail{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s ease,visibility 0s linear .15s}
   .cli-collapse{display:inline-flex;align-items:center;margin-left:auto}
   /* The header's two controls sit the same .8rem from the panel's edge on both axes, and take its radius less that inset, so their corners stay concentric with the panel's. */
-  .ask .bar{height:4.4rem;padding:0;background:transparent;border-bottom:0}
+  .ask .bar{height:var(--bar-h);padding:0;background:transparent;border-bottom:0}
   .ask .ask-head{padding-inline:0}
   .ask .log{padding:1.6rem 0 1.2rem}
   .ask form{margin:0 0 .4rem}
@@ -1022,7 +1027,8 @@ html.chat-open .m-head,html.chat-open .m-menu{display:none}
   .lede{font-size:2.2rem;max-width:74rem}
 
   /* ---- Home is a bento: the identity tile, the chat, three links. Sections keep the 1/3 + 2/3 pane. ---- */
-  .deck.is-home{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--tiles-h);--hero-gap:var(--hero-pad);gap:var(--hero-pad);--tile-pad-y:2rem;--tile-pad-x:2.2rem;--tiles-h:calc(7.52rem + 2 * var(--tile-pad-y) + 32px);--tile-open:27rem}
+  /* The hero stops growing at --hero-h's max; on a tall window the spare height is split above and below the group. */
+  .deck.is-home{--hero-h:clamp(40rem,58vh,64rem);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,var(--hero-h)) var(--tiles-h);align-content:center;--tile-pad-y:2rem;--tile-pad-x:2.2rem;--tiles-h:calc(7.52rem + 2 * var(--tile-pad-y) + 32px);--tile-open:27rem}
   .deck.is-home .hero-main{--split:min(60%,74rem);grid-column:1;grid-row:1;border:1px solid var(--line);border-radius:var(--bento-r);background:var(--panel);padding:3.6rem calc(100% - var(--split) + 3.6rem) 3.6rem 4.2rem;justify-content:center;overflow:hidden}
   .deck.is-home .hero-main::before{content:'';position:absolute;z-index:1;inset:0 auto 0 0;width:var(--split);pointer-events:none;background:var(--card);border-right:1px solid var(--line-sub);border-radius:0 var(--bento-r) var(--bento-r) 0;box-shadow:2rem 0 5rem rgba(0,0,0,.32)}
   html[data-theme="morning"] .deck.is-home .hero-main::before,html[data-theme="afternoon"] .deck.is-home .hero-main::before{box-shadow:1.4rem 0 3.6rem rgba(9,9,11,.06)}
@@ -1039,7 +1045,7 @@ html.chat-open .m-head,html.chat-open .m-menu{display:none}
   .deck.is-home h1::after{display:none}
   .deck.is-home .lede{font-size:2.05rem;line-height:1.55;max-width:none;margin-top:2rem;text-wrap:wrap}
   .deck:not(.is-home) .hero-tiles{display:none}
-  .hero-tiles{display:grid;grid-column:1;grid-row:2;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);align-items:end;column-gap:var(--hero-pad);min-height:0}
+  .hero-tiles{display:grid;grid-column:1;grid-row:2;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);align-items:end;column-gap:var(--hero-gap);min-height:0}
   .tile{position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:var(--tiles-h);z-index:1;min-height:0;min-width:0;overflow:hidden;padding:0;border:1px solid transparent;border-radius:var(--bento-r);background:var(--card);color:var(--body);box-shadow:var(--shadow-border);transition:height .42s cubic-bezier(.22,1,.36,1),box-shadow .2s,background-color .2s}
   .tile:hover,.tile:focus-visible{z-index:4;height:var(--tile-open);box-shadow:var(--shadow-border-hover),var(--shadow-pop);background:var(--panel)}
   .tile--puffin{--glow:rgba(45,212,191,.38)}
@@ -1214,7 +1220,7 @@ html.chat-open .m-head,html.chat-open .m-menu{display:none}
 
   /* Subpages take over the main body pane while keeping the header strip and side chat visible. */
   .over{
-    --hero-pad:clamp(3rem,4.5vh,5.2rem);--bar-h:3.6rem;--bar-gap:clamp(1.4rem,2vh,2rem);
+    --hero-pad:clamp(3.6rem,6vmin,7.2rem);--bar-h:3.6rem;--bar-gap:clamp(2rem,3vh,3.2rem);
     --drawer-w:clamp(38rem,30vw,47rem);--drawer-ease:cubic-bezier(.32,.72,0,1);--rail-w:4.4rem;--push:var(--rail-w);
     top:calc(var(--hero-pad) + var(--bar-h) + var(--bar-gap));
     left:var(--hero-pad);
